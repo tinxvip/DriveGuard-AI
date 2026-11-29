@@ -1,2 +1,25 @@
 # AI design
-OpenCV webcam 640x480; YOLO11n pretrained COCO tìm cell phone, imgsz 320, mỗi 3 frame thử nghiệm. MediaPipe Face Landmarker và Hand Landmarker xác định vùng mặt, tay; tai chỉ ước lượng từ vùng bên mặt. B02 phone gần vùng tai ưu tiên B01 phone gần tay; chuẩn hóa khoảng cách theo kích thước mặt, hiệu chỉnh bằng dữ liệu thử. B03 head pose bằng solvePnP hoặc ma trận face transform đã kiểm chứng, hiệu chỉnh nhìn thẳng, |yaw|>25 hoặc |pitch|>20 độ trong 3s. Không phải gaze tracking. B04 EAR=(d(p2,p6)+d(p3,p5))/(2*d(p1,p4)); trung bình hai mắt khi landmark hợp lệ, ngưỡng thử 0.20 trong 1.5s. Không kết luận buồn ngủ y khoa. Không thấy mắt/mặt/tay cần thiết → detector unknown. Dùng monotonic timestamps, giới hạn tuổi kết quả, reset khi mất quan sát; NORMAL→SUSPECTED→CONFIRMED→WARNING/COOLDOWN→NORMAL. Nhắc lại sau 5s nhưng không tạo event mới khi hành vi liên tục. Đo FPS inference riêng FPS stream. POC kiểm tra wheel Intel trước; nếu PyTorch không tương thích, cân nhắc ONNX Runtime CPU và export trên Colab, nếu MediaPipe không tương thích phải đánh giá phương án khác. Không tự đổi stack trước review.
+OpenCV webcam 640x480; YOLO11n pretrained COCO chạy ONNX Runtime CPU để tìm cell phone, imgsz 480, mỗi 3 frame. MediaPipe Face Landmarker và Hand Landmarker xác định vùng mặt, tay; tai chỉ ước lượng từ vùng bên mặt. B02 phone gần vùng tai ưu tiên B01 có dấu hiệu cầm phone; chuẩn hóa khoảng cách theo kích thước mặt, hiệu chỉnh bằng dữ liệu thử. B03 head pose bằng solvePnP hoặc ma trận face transform đã kiểm chứng, hiệu chỉnh nhìn thẳng, |yaw|>25 hoặc |pitch|>20 độ trong 3s. Không phải gaze tracking. B04 EAR=(d(p2,p6)+d(p3,p5))/(2*d(p1,p4)); trung bình hai mắt khi landmark hợp lệ, ngưỡng thử 0.20 trong 1.5s. Không kết luận buồn ngủ y khoa. Không thấy mắt/mặt/tay cần thiết → detector unknown. Dùng monotonic timestamps, giới hạn tuổi kết quả, reset khi mất quan sát; NORMAL→SUSPECTED→CONFIRMED→WARNING/COOLDOWN→NORMAL. Nhắc lại sau 5s nhưng không tạo event mới khi hành vi liên tục. Đo FPS inference riêng FPS stream.
+
+## Hình học và dữ liệu POC M02
+
+YOLO dùng letterbox, RGB CHW FP32, scale 1/255 và NMS ngoài graph. Class điện thoại lấy từ metadata. EAR dùng điểm ảnh được quy đổi từ cả chiều rộng và chiều cao frame. Pose lấy ma trận facial transformation, trích thành phần quay rồi tính yaw/pitch/roll tương đối so với tư thế nhìn thẳng đã hiệu chỉnh. Khoảng cách từ bbox điện thoại đến điểm bàn tay/vùng má bên được chia cho bề rộng mặt. Ngưỡng gần tai là 0,28 lần bề rộng mặt. B01 dùng bằng chứng hình học cầm phone theo quy tắc bên dưới. B02 ưu tiên B01. Ngưỡng EAR, pose và khoảng cách được hiệu chỉnh qua diễn tập.
+
+POC dùng tuổi kết quả tối đa 350 ms cho YOLO, 250 ms cho face và hand. Kết quả thiếu hoặc cũ chuyển tín hiệu phụ thuộc sang UNKNOWN. M02 hiển thị tín hiệu tức thời của B01–B04. Engine duy trì thời gian và cảnh báo thuộc các mốc tiếp theo.
+
+## Chẩn đoán TASK 003.1
+
+Bật debug bằng `--debug` hoặc phím D. Overlay cho biết bbox và confidence phone, điểm tay, vùng gần tai ước lượng, chiều rộng mặt, khoảng cách chuẩn hóa, tuổi từng kết quả và lý do B01/B02. Khoảng cách đo từ điểm tới bbox gần nhất trong mặt phẳng ảnh. Điểm tay che khuất có thể bị mất hoặc bị model ước lượng. Kiểm tra biên ảnh chỉ xác minh tọa độ. Bề rộng mặt có thể co khi quay đầu, nên không dùng các lần đổi yaw để suy ra chất lượng association nếu chưa quan sát các số đo.
+
+Pose hiển thị raw và góc tương đối sau C. MediaPipe dùng hệ tay phải với camera nhìn theo −Z. Kiểm thử ma trận xác nhận quay quanh X cho pitch có dấu, Y cho yaw và Z cho roll, cùng phép hiệu chỉnh `baseline.T @ rotation`. Đối chiếu cúi/ngẩng trực tiếp cần ghi cả raw, góc tương đối và tình trạng landmark. Giữ |pitch| > 20°, |yaw| > 25° và EAR 0,20 trong đợt này.
+
+
+## Giảm báo nhầm TASK 003.2
+
+- **B01.** Vùng bao các điểm tay hợp lệ phải giao bbox điện thoại. Ngón cái và ít nhất một điểm xa của ngón khác cần gần bbox ở hai phía đối diện. Bbox thuôn dài yêu cầu đối diện theo trục ngắn. Margin tiếp xúc thử nghiệm bằng giá trị nhỏ hơn giữa 20% cạnh ngắn của bbox và 4% bề rộng mặt. Khoảng cách gần nhất từ tay và tâm lòng bàn tay được chuẩn hóa để chẩn đoán. Lòng bàn tay lấy trung bình cổ tay và các khớp gốc còn quan sát được, cần ít nhất ba điểm. Thiếu điểm quyết định chuyển B01 sang UNKNOWN. Tay gần hoặc dọc một cạnh không đủ bằng chứng.
+- **B02.** Cùng một bbox phone hợp lệ cần gần vùng tai trên frame YOLO và vẫn khớp với mặt ở ảnh mới nhất. Các điểm tay chỉ phục vụ B01 và chẩn đoán. Một lần YOLO trả danh sách rỗng thay thế bbox cũ ngay. Bbox quá hạn hoặc thiếu mặt hợp lệ không tạo YES. Điện thoại bị YOLO nhận nhầm vẫn có thể đi qua quy tắc hình học.
+- **Giới hạn.** Các điểm 2D và vùng bao tay chỉ gợi ý tư thế cầm. Hình chiếu khi tay lơ lửng trước điện thoại hoặc khi cầm một tay với ngón cái bị che có thể giống ca đối lập. Các tín hiệu vẫn dùng cho diễn tập POC từng frame.
+
+## Baseline nghiệm thu M02
+
+YOLO11n ONNX FP32 tĩnh 480×480, confidence 0,25, ORT CPU 2 threads, YOLO mỗi ba frame và Hand mỗi frame. Camera yêu cầu 640×480 và có thể trả 1280×720 sau recovery. Điều kiện pose so sánh giá trị thực theo abs(yaw) > 25 hoặc abs(pitch) > 20. Theo dõi neutral pitch 6–7° và ca sát ngưỡng trong M03. [Nghiệm thu M02](M02_POC_REPORT.md#task-0033--nghiệm-thu-cuối-m02)

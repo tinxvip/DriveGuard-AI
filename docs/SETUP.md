@@ -6,3 +6,54 @@ Kiểm tra macOS, kiến trúc, RAM, dung lượng đĩa, Homebrew, Python, Node
 Repo đã có Git và `.venv`. Dùng `.venv/bin/python` để kiểm tra Python 3.11 x86_64 và tạo venv thử nghiệm bên dưới `.m01/`. Python mặc định trên PATH có thể là phiên bản khác. Giữ `.venv` chính cho cấu hình đã duyệt sau POC.
 
 Chạy từ thư mục gốc repo. Các lệnh tạo môi trường, kiểm tra wheel binary, cài từ PyPI và tái hiện smoke test nằm trong [báo cáo M01](M01_VALIDATION_REPORT.md). Mỗi venv sử dụng đúng một distribution OpenCV. Cần xác minh cả `pip check` lẫn package cung cấp `cv2`. Khóa dependency chính thức sau khi M02 xác nhận inference thực tế.
+
+## Chạy M02 từ Terminal trên macOS
+
+Từ thư mục gốc repo, dùng venv đã kiểm chứng ở M01. Nếu cần tạo lại model và fixture, chạy các lệnh sau. Chỉ môi trường export cần thêm ONNX.
+
+```sh
+.m01/yolo/bin/python -B -m pip install --only-binary=:all: onnx==1.17.0
+.m01/yolo/bin/python -B experiments/m02/prepare.py download
+YOLO_AUTOINSTALL=false YOLO_CONFIG_DIR="$PWD/.m01/ultralytics-config" \
+  MPLCONFIGDIR="$PWD/.m01/matplotlib-yolo" OMP_NUM_THREADS=2 \
+  .m01/yolo/bin/python -B experiments/m02/prepare.py export --size 480
+```
+
+Kiểm tra quyền camera và khả năng mở lại bằng `MPLCONFIGDIR="$PWD/.m01/matplotlib-mediapipe" .m01/mediapipe/bin/python -B experiments/m02/poc.py --probe-camera`. Nếu Terminal xin quyền, dùng hộp thoại macOS hoặc **System Settings → Privacy & Security → Camera**, sau đó chạy lại từ Terminal. Khi chạy POC, nhìn thẳng và nhấn **C** để hiệu chỉnh, nhấn **Q** hoặc **Esc** để thoát.
+
+```sh
+MPLCONFIGDIR="$PWD/.m01/matplotlib-mediapipe" \
+  .m01/mediapipe/bin/python -B experiments/m02/poc.py
+```
+
+Mặc định dùng YOLO 480, confidence 0,25, ORT 2 threads, YOLO mỗi ba frame, Hand mỗi frame và AVFoundation. Nếu camera mở nhưng chưa trả frame, đóng ứng dụng khác đang dùng camera rồi chạy lại probe.
+
+Xem [kịch bản webcam](TEST_PLAN.md) và [báo cáo M02](M02_POC_REPORT.md) để chạy kiểm thử và benchmark.
+
+## Chẩn đoán TASK 003.1
+
+```sh
+export MPLCONFIGDIR="$PWD/.m01/matplotlib-mediapipe"
+.m01/mediapipe/bin/python -B experiments/m02/camera_probe.py --backend both --cycles 5
+.m01/mediapipe/bin/python -B experiments/m02/poc.py --yolo-size 320 --confidence 0.25 --debug
+.m01/mediapipe/bin/python -B experiments/m02/poc.py --yolo-size 480 --confidence 0.25 --debug
+```
+
+`--backend auto` chọn CAP_ANY và probe in backend thực tế. `--yolo-size 640` cần model tĩnh tương ứng. Nếu thiếu file, dùng lệnh export ở trên và thêm `--size 480` hoặc `--size 640`. Probe in thời gian tới frame hợp lệ, kích thước thực và lỗi từng lần thử đọc. Hai attempt khởi tạo cách nhau 250 ms. Khi thử lại sau lỗi đọc, camera cũ được release trước và dùng độ phân giải mặc định của thiết bị. Dừng ứng dụng nếu báo capture worker chưa thoát trước khi chạy phiên mới.
+
+
+## Kiểm thử lại TASK 003.2
+
+```sh
+export MPLCONFIGDIR="$PWD/.m01/matplotlib-mediapipe"
+.m01/mediapipe/bin/python -B experiments/m02/poc.py --debug
+for trial in 1 2 3; do
+  .m01/mediapipe/bin/python -B experiments/m02/poc.py --warmup 15 --seconds 60 || break
+done
+```
+
+Thoát phiên debug bằng Q trước khi đo. Trong nhóm **HEAD POSE / EYES**, dòng **Calibrated** có giá trị Pitch vừa đo sau khi nhấn C, dòng **Raw** cho góc trước hiệu chỉnh và dòng **Thresholds** cho ngưỡng. Ghi ba dòng khi kiểm tra cúi/ngẩng.
+
+## Môi trường của baseline đã nghiệm thu
+
+POC tiếp tục dùng .m01/mediapipe với model yolo11n-480.onnx. Giữ môi trường này làm tham chiếu cho đến khi quy trình chuyển sang .venv chính được kiểm chứng và duyệt. [Kế hoạch chuyển môi trường](M03_HANDOFF.md#runtime-và-chuyển-môi-trường)

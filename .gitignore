@@ -48,3 +48,7 @@ recordings/
 
 # M01 isolated dependency environments
 /.m01/
+
+# M02 local fixtures and generated assets
+/.m02/
+/model_weights/

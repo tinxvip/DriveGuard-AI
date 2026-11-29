@@ -1,6 +1,6 @@
 # Milestones (26 ngày giả định)
 - [x] M01 ngày 1–2: Git, môi trường, kiểm tra dependency.
-- [ ] M02 ngày 3–5: POC webcam, YOLO, Face/Hand Landmarker; đo FPS và latency CPU; quyết định go/no-go.
+- [x] M02 ngày 3–5: POC webcam, YOLO, Face/Hand Landmarker; đo FPS và latency CPU. COMPLETED WITH KNOWN LIMITATIONS. GO for M03. [Nghiệm thu](docs/M02_POC_REPORT.md#task-0033--nghiệm-thu-cuối-m02)
 - [ ] M03 ngày 6–10: B01–B04, hiệu chỉnh, kiểm thử từng hành vi.
 - [ ] M04 ngày 11–12: temporal engine, âm thanh, chống trùng.
 - [ ] M05 ngày 13–16: FastAPI, SQLite, REST/MJPEG/WS.

@@ -1,8 +1,16 @@
 # Stack dự kiến
-Python 3.11 x86_64, venv, FastAPI/Uvicorn/Pydantic/SQLAlchemy/SQLite; OpenCV, NumPy, Ultralytics YOLO11n, PyTorch CPU, MediaPipe. React/TypeScript/Vite/Tailwind/shadcn/ui/Recharts/Lucide React; Node 22 LTS (bản tương thích Vite). Git, VS Code, Codex. Colab tùy chọn. Phiên bản dependency chưa khóa: kiểm tra wheel Intel và import/inference thật trước, sau đó lưu requirements và npm lockfile. Không cài torch mới nhất một cách mù quáng; nếu thiếu wheel tương thích, đánh giá ONNX fallback. Kiểm tra giấy phép model/thư viện trước khi phân phối.
+Python 3.11 x86_64, venv, FastAPI/Uvicorn/Pydantic/SQLAlchemy/SQLite; YOLO11n ONNX với ONNX Runtime CPU, OpenCV contrib, NumPy và MediaPipe Tasks. React/TypeScript/Vite/Tailwind/shadcn/ui/Recharts/Lucide React; Node 22 LTS (bản tương thích Vite). Git, VS Code, Codex. Colab tùy chọn. Phiên bản dependency chưa khóa: kiểm tra wheel Intel và import/inference thật trước, sau đó lưu requirements và npm lockfile. PyTorch, Torchvision và Ultralytics dùng trong môi trường export hoặc nghiên cứu riêng. Kiểm tra giấy phép model/thư viện trước khi phân phối.
 
 ## Kết quả kiểm tra đóng gói M01
 
 Hai nhóm ứng viên được thử độc lập. Ultralytics 8.3.40 yêu cầu `opencv-python`, còn MediaPipe 0.10.21 yêu cầu `opencv-contrib-python`. Hai gói cùng cung cấp `cv2`. Trình cài đặt kiểm tra tên distribution và có thể chọn cả hai. Do đó, quy trình duyệt runtime kiểm tra riêng quyền sở hữu `cv2`.
 
-Ứng viên trình duyệt cho M02 là YOLO11n dạng ONNX chạy trên ONNX Runtime CPU 1.22.1, MediaPipe Tasks 0.10.21 và OpenCV contrib 4.11.0.86 trong cùng môi trường. Kiểm tra inference và hiệu năng trên máy đích sau khi M02 được duyệt. Xem [báo cáo M01](M01_VALIDATION_REPORT.md) để biết các phiên bản ứng viên và kết quả thực thi.
+M02 đã duyệt runtime thử gồm ONNX Runtime 1.22.1, MediaPipe Tasks 0.10.21, OpenCV contrib 4.11.0.86 và NumPy 1.26.4 trên Python 3.11.18 x86_64. Môi trường tích hợp là `.m01/mediapipe`, còn `.m01/yolo` dùng để export và kiểm chứng tương đương. Xem [báo cáo M01](M01_VALIDATION_REPORT.md) và [kết quả M02](M02_POC_REPORT.md).
+
+## Baseline POC TASK 003.2
+
+POC mặc định dùng YOLO11n ONNX 480×480, confidence 0,25, ORT CPU 2 threads, YOLO mỗi ba frame, Hand mỗi frame và AVFoundation. Camera giữ cơ chế khởi tạo lại với độ phân giải gốc khi cần. EAR 0,20, yaw 25°, pitch 20°. Xem [nguồn model](M02_MODEL_SOURCES.md) và [hướng dẫn chạy](SETUP.md).
+
+## Nghiệm thu và runtime bàn giao
+
+Baseline POC ở trên đã được duyệt tại TASK 003.3. Python 3.11.18 x86_64 và phiên bản runtime trực tiếp, bắc cầu đã được đối chiếu trong môi trường .m01/mediapipe. Việc chuyển sang .venv chính thuộc kế hoạch M03. [Phiên bản thực tế và quy trình chuyển môi trường](M03_HANDOFF.md#runtime-và-chuyển-môi-trường)

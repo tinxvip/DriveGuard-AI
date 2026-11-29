@@ -1,0 +1,2 @@
+# Setup
+First inspect macOS, uname -m, RAM, disk, brew, python3, node, npm, git, code, codex. Install only missing tools after review. Python 3.11 venv: python3.11 -m venv .venv; source .venv/bin/activate; python -m pip install --upgrade pip. Verify Intel wheels and imports before locking versions. Do not install all AI libraries blindly. Initialize git after extracting this folder. POC first; no frontend scaffolding until compatibility checked.

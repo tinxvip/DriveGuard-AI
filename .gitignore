@@ -1,0 +1,47 @@
+# macOS
+.DS_Store
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node.js
+node_modules/
+dist/
+build/
+.vite/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# AI model weights
+*.pt
+*.pth
+*.onnx
+*.task
+
+# AI training outputs
+runs/
+datasets/
+
+# Logs and recordings
+*.log
+logs/
+recordings/
+
+# IDE
+.idea/
+.vscode/

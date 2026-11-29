@@ -1,0 +1,2 @@
+# Stack dự kiến
+Python 3.11 x86_64, venv, FastAPI/Uvicorn/Pydantic/SQLAlchemy/SQLite; OpenCV, NumPy, Ultralytics YOLO11n, PyTorch CPU, MediaPipe. React/TypeScript/Vite/Tailwind/shadcn/ui/Recharts/Lucide React; Node 22 LTS (bản tương thích Vite). Git, VS Code, Codex. Colab tùy chọn. Phiên bản dependency chưa khóa: kiểm tra wheel Intel và import/inference thật trước, sau đó lưu requirements và npm lockfile. Không cài torch mới nhất một cách mù quáng; nếu thiếu wheel tương thích, đánh giá ONNX fallback. Kiểm tra giấy phép model/thư viện trước khi phân phối.

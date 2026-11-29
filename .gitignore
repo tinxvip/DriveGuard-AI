@@ -45,3 +45,6 @@ recordings/
 # IDE
 .idea/
 .vscode/
+
+# M01 isolated dependency environments
+/.m01/

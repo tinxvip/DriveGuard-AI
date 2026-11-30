@@ -55,3 +55,6 @@ recordings/
 
 # TASK 004 isolated AI runtime
 /.m03-runtime/
+
+# Transfer-learning outputs
+/training_runs/

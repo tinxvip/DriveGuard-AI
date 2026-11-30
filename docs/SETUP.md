@@ -88,3 +88,14 @@ export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
 ```
 
 Giữ .m01/mediapipe để đối chiếu kết quả M02.
+
+## Harness AI Core TASK 005
+
+Từ thư mục gốc repo, dùng .venv chính và các model đã chuẩn bị ở M02.
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B experiments/m03/debug_harness.py --debug
+```
+
+Nhìn thẳng và nhấn C để hiệu chỉnh. D bật/tắt debug. Q hoặc Esc thoát. Có thể thêm --seconds 15 để lấy mẫu FPS/latency ngắn. Harness dùng camera AVFoundation của M02 và AI Core mới, ảnh webcam chỉ nằm trong bộ nhớ. Nếu cửa sổ hoặc camera bị chặn, chạy từ Terminal có quyền Camera trên desktop macOS.

@@ -80,8 +80,10 @@ class Observation(Generic[T]):
     def validity_at(self, now: float, ttl: float) -> Validity:
         if self.validity is not Validity.VALID:
             return self.validity
-        age = now - self.metadata.captured_monotonic
-        return Validity.VALID if 0 <= age <= ttl else Validity.STALE
+        captured = self.metadata.captured_monotonic
+        if not math.isfinite(now) or not math.isfinite(captured) or now < captured:
+            return Validity.INVALID
+        return Validity.VALID if now <= captured + ttl else Validity.STALE
 
 
 class Behavior(str, Enum):
@@ -124,3 +126,20 @@ class BehaviorResult:
     signal: Signal
     reason: str
     metrics: BehaviorMetrics | None = None
+    evaluated_monotonic: float | None = None
+    evidence: tuple["Evidence", ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    detector: str
+    validity: Validity | None
+    age_ms: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class FrameResult:
+    sequence: int | None
+    evaluated_monotonic: float
+    behaviors: tuple[BehaviorResult, ...]
+    captured_monotonic: float | None = None

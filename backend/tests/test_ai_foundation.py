@@ -52,7 +52,8 @@ class ConfigContractsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 frame.validate()
         result = asdict(BehaviorResult(Behavior.PHONE_USAGE, Signal.UNKNOWN, "missing hand"))
-        self.assertEqual(result, {"behavior": "B01", "signal": "UNKNOWN", "reason": "missing hand", "metrics": None})
+        self.assertEqual(result, {"behavior": "B01", "signal": "UNKNOWN", "reason": "missing hand", "metrics": None,
+                                  "evaluated_monotonic": None, "evidence": ()})
         valid_empty = Observation(DetectorMetadata(1, 2.0), Validity.VALID, ())
         self.assertEqual(valid_empty.value, ())
         self.assertEqual(valid_empty.validity_at(2.25, .25), Validity.VALID)

@@ -1,4 +1,7 @@
 # AI design
+
+Đoạn tổng quan dưới đây mô tả cả mục tiêu sản phẩm. Ngưỡng thời gian, cảnh báo và cooldown thuộc M04. TASK 005 chỉ phát tín hiệu từng frame.
+
 OpenCV webcam 640x480; YOLO11n pretrained COCO chạy ONNX Runtime CPU để tìm cell phone, imgsz 480, mỗi 3 frame. MediaPipe Face Landmarker và Hand Landmarker xác định vùng mặt, tay; tai chỉ ước lượng từ vùng bên mặt. B02 phone gần vùng tai ưu tiên B01 có dấu hiệu cầm phone; chuẩn hóa khoảng cách theo kích thước mặt, hiệu chỉnh bằng dữ liệu thử. B03 head pose bằng solvePnP hoặc ma trận face transform đã kiểm chứng, hiệu chỉnh nhìn thẳng, |yaw|>25 hoặc |pitch|>20 độ trong 3s. Không phải gaze tracking. B04 EAR=(d(p2,p6)+d(p3,p5))/(2*d(p1,p4)); trung bình hai mắt khi landmark hợp lệ, ngưỡng thử 0.20 trong 1.5s. Không kết luận buồn ngủ y khoa. Không thấy mắt/mặt/tay cần thiết → detector unknown. Dùng monotonic timestamps, giới hạn tuổi kết quả, reset khi mất quan sát; NORMAL→SUSPECTED→CONFIRMED→WARNING/COOLDOWN→NORMAL. Nhắc lại sau 5s nhưng không tạo event mới khi hành vi liên tục. Đo FPS inference riêng FPS stream.
 
 ## Hình học và dữ liệu POC M02
@@ -27,3 +30,9 @@ YOLO11n ONNX FP32 tĩnh 480×480, confidence 0,25, ORT CPU 2 threads, YOLO mỗi
 ## Hợp đồng foundation TASK 004
 
 Detector nhận BGR uint8 H×W×3, sequence và thời gian capture monotonic tính bằng giây. Bbox xyxy dùng pixel của ảnh nguồn sau loại padding. Landmark pixel giữ NaN cho điểm tay ngoài frame hoặc không hợp lệ. Pose tương lai dùng độ theo thứ tự yaw, pitch, roll. MediaPipe nhận millisecond tăng nghiêm ngặt, còn freshness vẫn dựa trên timestamp capture nguyên bản. Observation VALID có thể rỗng. INVALID, FAILED và STALE có ý nghĩa riêng. Raw signal YES/NO/UNKNOWN tách khỏi temporal state ở M04. BehaviorResult chỉ có trạng thái, lý do và metrics nullable. [Báo cáo TASK 004](M03_FOUNDATION_REPORT.md)
+
+## Raw signals TASK 005
+
+Phone geometry giữ bbox xyxy, khoảng cách chuẩn hóa và hình học ngón đối diện của M02. Khi có nhiều phone, B02 cần cùng một bbox thuộc tập gần tai trên frame YOLO và còn gần tai ở frame đang đánh giá. Nếu bất kỳ bbox thỏa B02, B02 YES ưu tiên trên B01 của frame. Thiếu tai trên frame nguồn trong ca phone đang gần tai khiến hai tín hiệu UNKNOWN. Một kết quả YOLO hợp lệ rỗng thay cache cũ ngay. Khi thiếu mặt, baseline M02 trả UNKNOWN cho hai tín hiệu phone kể cả khi YOLO rỗng. Metadata Tai tại frame YOLO là thuộc tính của bbox và bị loại cùng bbox khi hết TTL.
+
+EAR dùng bộ điểm và công thức M02 với trung bình hai mắt < 0,20. B03 dùng góc chưa làm tròn và chỉ so yaw/pitch sau hiệu chỉnh. Calibration yêu cầu mặt còn hạn, không ghi đè baseline bằng mẫu lỗi. [Báo cáo triển khai](M03_PIPELINE_REPORT.md)

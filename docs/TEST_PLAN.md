@@ -66,3 +66,7 @@ Lượt thủ công cuối đạt 13/14 PASS, 1 INTERMITTENT (TC06), 0 FAIL. T�
 ## Kiểm thử TASK 004
 
 Dùng unittest với session/task giả để kiểm tra frame, schema, thời gian, release, shape và metadata. Dùng ảnh công khai chạy ba detector thật, đối chiếu output với code M02 trên cùng runtime. Dùng camera probe và preview M02 để xác minh môi trường wheel mới. Benchmark tích hợp AI Core M03 thuộc TASK 006. [Kết quả TASK 004](M03_FOUNDATION_REPORT.md)
+
+## Kiểm thử TASK 005
+
+Từ gốc repo, chạy `.venv/bin/python -B -m unittest discover -s backend/tests -v`. Đối chiếu VIDEO gọi `.venv/bin/python -B -m backend.tests.smoke_ai_pipeline` trong desktop macOS để MediaPipe có OpenGL. Script dùng ảnh công khai, mẫu trống và clock đồng nhất. Harness webcam mới dùng lệnh ở SETUP. Lượt smoke 15 giây chỉ kiểm tra đường chạy. TC01–TC14 và benchmark tích hợp 3 × 60 giây dành cho TASK 006. [Kết quả TASK 005](M03_PIPELINE_REPORT.md)

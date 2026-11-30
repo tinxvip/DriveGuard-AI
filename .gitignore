@@ -52,3 +52,6 @@ recordings/
 # M02 local fixtures and generated assets
 /.m02/
 /model_weights/
+
+# TASK 004 isolated AI runtime
+/.m03-runtime/

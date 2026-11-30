@@ -8,3 +8,7 @@ Một thread sở hữu webcam, đọc liên tục và cập nhật một ô ch�
 ## Ranh giới bàn giao M03
 
 POC 480×480 đã nghiệm thu. M03 dự kiến tách session detector, hình học, calibration và logic B01–B04 khỏi OpenCV HighGUI. Camera có một thành phần sở hữu. [Đề xuất module và hợp đồng dữ liệu](M03_HANDOFF.md)
+
+## AI Core Foundation TASK 004
+
+backend/app/ai nhận frame từ thành phần gọi. config chứa mặc định M02 và xác minh asset. types định nghĩa frame, observations và behavior contract. detectors chứa adapter Phone ONNX, Face và Hand MediaPipe. Caller sở hữu lifecycle; adapter mở model qua constructor và hỗ trợ context manager. Camera, overlay, điều phối detector và fusion thuộc các phần bên ngoài foundation hoặc các task sau. [Báo cáo TASK 004](M03_FOUNDATION_REPORT.md)

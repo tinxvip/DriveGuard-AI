@@ -14,3 +14,7 @@ POC mặc định dùng YOLO11n ONNX 480×480, confidence 0,25, ORT CPU 2 thread
 ## Nghiệm thu và runtime bàn giao
 
 Baseline POC ở trên đã được duyệt tại TASK 003.3. Python 3.11.18 x86_64 và phiên bản runtime trực tiếp, bắc cầu đã được đối chiếu trong môi trường .m01/mediapipe. Việc chuyển sang .venv chính thuộc kế hoạch M03. [Phiên bản thực tế và quy trình chuyển môi trường](M03_HANDOFF.md#runtime-và-chuyển-môi-trường)
+
+## Khóa runtime AI TASK 004
+
+backend/requirements-ai.txt giữ bốn dependency trực tiếp đã được duyệt. backend/requirements-ai.lock.txt được tạo từ inventory M02 và bao gồm toàn bộ package runtime bắc cầu đã kiểm chứng bằng wheel x86_64 hoặc universal2. Runtime chỉ dùng OpenCV contrib làm nhà cung cấp cv2. PyTorch, Torchvision, Ultralytics và ONNX exporter thuộc môi trường nghiên cứu/export riêng. [Báo cáo TASK 004](M03_FOUNDATION_REPORT.md)

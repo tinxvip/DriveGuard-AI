@@ -23,3 +23,7 @@ Pose hiển thị raw và góc tương đối sau C. MediaPipe dùng hệ tay ph
 ## Baseline nghiệm thu M02
 
 YOLO11n ONNX FP32 tĩnh 480×480, confidence 0,25, ORT CPU 2 threads, YOLO mỗi ba frame và Hand mỗi frame. Camera yêu cầu 640×480 và có thể trả 1280×720 sau recovery. Điều kiện pose so sánh giá trị thực theo abs(yaw) > 25 hoặc abs(pitch) > 20. Theo dõi neutral pitch 6–7° và ca sát ngưỡng trong M03. [Nghiệm thu M02](M02_POC_REPORT.md#task-0033--nghiệm-thu-cuối-m02)
+
+## Hợp đồng foundation TASK 004
+
+Detector nhận BGR uint8 H×W×3, sequence và thời gian capture monotonic tính bằng giây. Bbox xyxy dùng pixel của ảnh nguồn sau loại padding. Landmark pixel giữ NaN cho điểm tay ngoài frame hoặc không hợp lệ. Pose tương lai dùng độ theo thứ tự yaw, pitch, roll. MediaPipe nhận millisecond tăng nghiêm ngặt, còn freshness vẫn dựa trên timestamp capture nguyên bản. Observation VALID có thể rỗng. INVALID, FAILED và STALE có ý nghĩa riêng. Raw signal YES/NO/UNKNOWN tách khỏi temporal state ở M04. BehaviorResult chỉ có trạng thái, lý do và metrics nullable. [Báo cáo TASK 004](M03_FOUNDATION_REPORT.md)

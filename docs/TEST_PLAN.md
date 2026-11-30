@@ -62,3 +62,7 @@ Regression `check_geometry.py` bao phủ cầm, xa tay, tay gần cùng cạnh, 
 ## Chốt kết quả M02
 
 Lượt thủ công cuối đạt 13/14 PASS, 1 INTERMITTENT (TC06), 0 FAIL. Tỷ lệ kịch bản đạt 92,86%. F1 và độ chính xác khi lái xe thực tế chưa được đánh giá. Benchmark chính thức đạt sàn 10 FPS và p95 dưới 500 ms cả ba lượt, chưa đạt mục tiêu 15 FPS. Giữ TC01–TC14 làm hồi quy và bổ sung ca pitch chính xác ở hai phía ngưỡng ±20° trong kế hoạch M03. [Kết quả nghiệm thu](M02_POC_REPORT.md#task-0033--nghiệm-thu-cuối-m02)
+
+## Kiểm thử TASK 004
+
+Dùng unittest với session/task giả để kiểm tra frame, schema, thời gian, release, shape và metadata. Dùng ảnh công khai chạy ba detector thật, đối chiếu output với code M02 trên cùng runtime. Dùng camera probe và preview M02 để xác minh môi trường wheel mới. Benchmark tích hợp AI Core M03 thuộc TASK 006. [Kết quả TASK 004](M03_FOUNDATION_REPORT.md)

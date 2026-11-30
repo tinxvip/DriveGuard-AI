@@ -57,3 +57,34 @@ Thoát phiên debug bằng Q trước khi đo. Trong nhóm **HEAD POSE / EYES**,
 ## Môi trường của baseline đã nghiệm thu
 
 POC tiếp tục dùng .m01/mediapipe với model yolo11n-480.onnx. Giữ môi trường này làm tham chiếu cho đến khi quy trình chuyển sang .venv chính được kiểm chứng và duyệt. [Kế hoạch chuyển môi trường](M03_HANDOFF.md#runtime-và-chuyển-môi-trường)
+
+## Runtime AI TASK 004
+
+Danh sách trực tiếp nằm trong backend/requirements-ai.txt. File backend/requirements-ai.lock.txt khóa runtime AI trên CPython 3.11.18 x86_64, gồm các dependency bắc cầu của wheel MediaPipe và ONNX Runtime. Dùng interpreter của venv và wheel binary khi tái lập.
+
+```sh
+.venv/bin/python -m venv .m03-runtime
+.m03-runtime/bin/python -m pip install --only-binary=:all: -r backend/requirements-ai.lock.txt
+.m03-runtime/bin/python -m pip check
+export MPLCONFIGDIR="$PWD/.m03-runtime/matplotlib"
+.m03-runtime/bin/python -B -m unittest discover -s backend/tests -v
+.m03-runtime/bin/python -B -m backend.tests.smoke_ai_foundation
+.m03-runtime/bin/python -B experiments/m02/camera_probe.py --backend avfoundation --cycles 2
+.m03-runtime/bin/python -B experiments/m02/poc.py --warmup 15 --seconds 60
+```
+
+Smoke cần assets và ảnh công khai chuẩn bị từ M02. Kiểm tra SHA-256 dùng bản 480×480 đã nghiệm thu. Terminal có quyền camera và phiên desktop macOS phục vụ phép đo preview, đồng thời cho phép MediaPipe khởi tạo trên thiết bị Intel. [Kết quả TASK 004](M03_FOUNDATION_REPORT.md)
+
+### Môi trường chính sau TASK 004
+
+.venv chính đã được cài từ lock sau khi runtime thử vượt qua gate. Có thể tái kiểm tra từ thư mục gốc repo bằng các lệnh sau.
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m pip check
+.venv/bin/python -B -m unittest discover -s backend/tests -v
+.venv/bin/python -B -m backend.tests.smoke_ai_foundation
+.venv/bin/python -B experiments/m02/camera_probe.py --backend avfoundation --cycles 2
+```
+
+Giữ .m01/mediapipe để đối chiếu kết quả M02.

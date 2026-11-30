@@ -70,3 +70,73 @@ Dùng unittest với session/task giả để kiểm tra frame, schema, thời g
 ## Kiểm thử TASK 005
 
 Từ gốc repo, chạy `.venv/bin/python -B -m unittest discover -s backend/tests -v`. Đối chiếu VIDEO gọi `.venv/bin/python -B -m backend.tests.smoke_ai_pipeline` trong desktop macOS để MediaPipe có OpenGL. Script dùng ảnh công khai, mẫu trống và clock đồng nhất. Harness webcam mới dùng lệnh ở SETUP. Lượt smoke 15 giây chỉ kiểm tra đường chạy. TC01–TC14 và benchmark tích hợp 3 × 60 giây dành cho TASK 006. [Kết quả TASK 005](M03_PIPELINE_REPORT.md)
+
+## Manual verification M03 — TASK 006
+
+Ngồi tại bàn trong môi trường mô phỏng. Từ gốc repo, chạy harness theo [SETUP](SETUP.md). Nhấn C khi nhìn thẳng, D để đổi debug, Q để thoát. Ghi tín hiệu, reason và số đo bằng chữ/số. Tất cả các ca sau chờ người dùng thực hiện.
+
+| TC | Tình huống |
+|---|---|
+| TC01 | Phone trên bàn, tay xa. |
+| TC02 | Phone trên bàn, tay sát. |
+| TC03 | Tay gần tai và chưa cầm phone. |
+| TC04 | Bỏ phone xuống rồi đưa tay lên tai. |
+| TC05 | Cầm phone thẳng. |
+| TC06 | Cầm phone nghiêng. |
+| TC07 | Cầm phone nhìn cạnh. |
+| TC08 | Phone sát tai trái. |
+| TC09 | Phone sát tai phải. |
+| TC10 | Cúi đầu nhẹ và rõ. |
+| TC11 | Quay đầu trái/phải. |
+| TC12 | Ngẩng đầu. |
+| TC13 | Nhắm rồi mở mắt. |
+| TC14 | Che mặt hoặc rời camera. |
+
+Ghi neutral yaw/pitch sau C, pitch cúi nhẹ/cúi rõ/ngẩng, EAR mở/nhắm, chớp mắt tự nhiên, camera reopen và FPS. B04 YES thoáng qua khi chớp là tín hiệu raw có thể xảy ra. Kiểm tra kỹ TC06 là giới hạn đã biết. Đối chiếu [báo cáo nghiệm thu kỹ thuật](M03_ACCEPTANCE_REPORT.md).
+
+## Diagnostic B01 và điều chỉnh phạm vi — TASK 006.1
+
+TC01–TC02 trong bảng M03 vẫn chạy dưới dạng negative regression. Hai ca này ra khỏi danh sách nghiệm thu bắt buộc. Giữ nguyên toàn bộ kết quả lịch sử. Kiểm tra trong vùng khuôn mặt và tay quan sát được của tài xế. [Project Scope](PROJECT_SCOPE.md)
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+mkdir -p .m03-runtime/acceptance
+.venv/bin/python -B experiments/m03/debug_harness.py --debug --diagnose-b01 \
+  | tee .m03-runtime/acceptance/b01-diagnostic.log
+```
+
+Nhấn R khi đã sẵn sàng bắt đầu từng ca. R in summary ca trước và bắt đầu trial mới. Q in summary cuối. Ghi tên ca theo trial ID, giữ khoảng cách/ánh sáng, thời lượng quan sát tương đương và đổi từng yếu tố một. Thử phone thẳng, hơi nghiêng, nghiêng nhiều, nhìn cạnh, tay trái/phải và ngón cái che một phần. Thử tay không có phone, phone không được cầm, phone trên bàn ở xa/sát tay và B02 hai tai. Kiểm tra B03/B04, che mặt và dữ liệu hết hạn.
+
+So sánh longest_yes_seconds, transitions và số mẫu YES/NO/UNKNOWN theo trial. Longest YES là khoảng thời gian giữa mẫu YES đầu và cuối của chuỗi quan sát, không ngoại suy qua khoảng trống >250 ms. Dùng reason và validity quanh lần đổi để phân biệt nguồn detector, TTL, grip hoặc B02 priority. Console ghi số liệu, không ghi ảnh/video.
+
+## A/B B01 — TASK 006.2
+
+A là kết quả chính thức trong preview. B chỉ được tính khi bật `--compare-b01` và đang ghi trial. Cả hai dùng cùng observation đã qua kiểm tra freshness, cùng timestamp và ưu tiên B02. Candidate chạy sau AI Core, không gọi lại detector.
+
+Trong Terminal macOS tại desktop, chạy:
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+mkdir -p .m03-runtime/acceptance
+.venv/bin/python -B experiments/m03/debug_harness.py --debug --compare-b01 \
+  | tee ".m03-runtime/acceptance/b01-ab-$(date +%Y%m%d-%H%M%S)-$$.log"
+```
+
+Giữ khoảng cách, góc camera và ánh sáng ổn định. Tập trung cửa sổ preview. Thực hiện đúng thứ tự nhãn trong `b01_ab_ready`.
+
+| Trial | Tư thế giữ khoảng 10 giây | Kỳ vọng |
+| --- | --- | --- |
+| 1 | Cầm điện thoại thẳng | YES |
+| 2 | Cầm điện thoại hơi nghiêng | YES |
+| 3 | Cầm điện thoại nằm ngang | YES |
+| 4 | Cầm điện thoại, một phần ngón tay bị che | YES |
+| 5 | Đưa tay vào vùng quan sát, không có điện thoại | NO |
+| 6 | Tay sát điện thoại nhìn thấy được, không cầm | NO |
+
+1. Vào đúng tư thế khi trial đang chờ. Nhấn **R** một lần để bắt đầu, xác nhận `b01_ab_start` đúng nhãn.
+2. Giữ tư thế khoảng 10 giây rồi nhấn **R** lần nữa để kết thúc. `b01_ab_summary` ghi thời lượng theo đồng hồ monotonic từ lúc nhấn đến lúc kết thúc. Thời gian chuẩn bị được ghi riêng. Frame chụp trước lúc bắt đầu bị bỏ qua, và thống kê đợi lượt YOLO theo cadence kế tiếp để tránh dùng bbox cache từ giai đoạn chuẩn bị.
+3. Chỉ đổi tư thế sau khi kết thúc trial. Lặp lại với nhãn kế tiếp. Sau trial 6, đợi `b01_ab_complete` rồi nhấn **Q**. Q trong trial ghi summary với `ended_by: quit`, nên giữ riêng kết quả dở.
+4. Với ca dương, đối chiếu `longest_yes_seconds` với mục tiêu 2 giây và xem `yes_losses` (YES → NO/UNKNOWN). Khoảng trống giữa hai lần đánh giá lớn hơn 250 ms ngắt chuỗi YES. Với ca âm, kiểm tra mọi YES, đặc biệt chuỗi đạt 2 giây. Các bất đồng có reason và sequence để đối chiếu. TC01–TC02 vẫn là negative regression ngoài bộ ca nghiệm thu bắt buộc.
+
+Log chỉ chứa nhãn và số liệu. `candidate_overhead_ms` đo thời gian đánh giá B và tạo chi tiết số liệu, gồm frame dùng lại kết quả của gate. `geometry_frames` đếm frame thực sự có cặp phone–hand được đánh giá. Phép đo này không gồm JSON, ghi log, preview hoặc inference. Manual verification chờ kết quả có nhãn.

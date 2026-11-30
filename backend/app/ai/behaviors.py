@@ -6,7 +6,7 @@ import numpy as np
 
 from .config import AIConfig
 from .face_geometry import FaceGeometry
-from .phone_geometry import distances_to_box, grip_for_phone, valid_box
+from .phone_geometry import distances_to_box, grip_for_phone, valid_box, visible_hand_points
 from .types import Behavior, BehaviorMetrics, BehaviorResult, HandLandmarks, HeadPose, PhoneDetection, Signal
 
 
@@ -63,9 +63,7 @@ def phone_rules(
         points = hand.points_px
         if points.shape != (21, 2):
             continue
-        inside = np.isfinite(points).all(axis=1) & (points >= 0).all(axis=1) & (points < resolution).all(axis=1)
-        if not inside.all():
-            points = np.where(inside[:, None], points, np.nan)
+        points = visible_hand_points(points, resolution)
         evidence.extend(grip_for_phone(phone, points, face.width) for phone in phones)
     metrics = PhoneMetrics(
         min((item.hand_distance for item in evidence if item.hand_distance is not None), default=None),

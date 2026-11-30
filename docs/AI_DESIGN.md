@@ -36,3 +36,9 @@ Detector nhận BGR uint8 H×W×3, sequence và thời gian capture monotonic t�
 Phone geometry giữ bbox xyxy, khoảng cách chuẩn hóa và hình học ngón đối diện của M02. Khi có nhiều phone, B02 cần cùng một bbox thuộc tập gần tai trên frame YOLO và còn gần tai ở frame đang đánh giá. Nếu bất kỳ bbox thỏa B02, B02 YES ưu tiên trên B01 của frame. Thiếu tai trên frame nguồn trong ca phone đang gần tai khiến hai tín hiệu UNKNOWN. Một kết quả YOLO hợp lệ rỗng thay cache cũ ngay. Khi thiếu mặt, baseline M02 trả UNKNOWN cho hai tín hiệu phone kể cả khi YOLO rỗng. Metadata Tai tại frame YOLO là thuộc tính của bbox và bị loại cùng bbox khi hết TTL.
 
 EAR dùng bộ điểm và công thức M02 với trung bình hai mắt < 0,20. B03 dùng góc chưa làm tròn và chỉ so yaw/pitch sau hiệu chỉnh. Calibration yêu cầu mặt còn hạn, không ghi đè baseline bằng mẫu lỗi. [Báo cáo triển khai](M03_PIPELINE_REPORT.md)
+
+## Điều tra B01 TASK 006.1
+
+Giữ quy tắc grip, TTL, cadence, confidence và ưu tiên B02. Với cùng landmark, thay đổi nhẹ bbox ở biên aspect ratio 1,25 có thể chuyển từ kiểm tra hai trục sang chỉ kiểm tra trục ngắn. Mẫu tổng hợp tái hiện điểm này và ca mất ngón cái, nhưng chưa xác định nguyên nhân của lần chập chờn trên webcam.
+
+Harness hỗ trợ --diagnose-b01. Console in signal/reason, validity và tuổi từng detector, confidence phone, số bbox/tay, giao vùng tay–phone và lý do từng cặp grip khi nhóm bằng chứng thay đổi. Khoảng cách chuẩn hóa dựa trên bề rộng mặt. Danh sách phone rỗng chỉ cho biết không có bbox sau lọc, chưa phân biệt model không thấy vật thể với điểm dưới ngưỡng hoặc class khác. Số liệu độ ổn định chỉ dùng để thử nghiệm. Chuỗi YES kết thúc khi có NO/UNKNOWN hoặc khoảng trống mẫu vượt 250 ms. [Phạm vi quan sát](PROJECT_SCOPE.md) · [Trạng thái nghiệm thu](M03_ACCEPTANCE_REPORT.md)

@@ -99,3 +99,24 @@ export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
 ```
 
 Nhìn thẳng và nhấn C để hiệu chỉnh. D bật/tắt debug. Q hoặc Esc thoát. Có thể thêm --seconds 15 để lấy mẫu FPS/latency ngắn. Harness dùng camera AVFoundation của M02 và AI Core mới, ảnh webcam chỉ nằm trong bộ nhớ. Nếu cửa sổ hoặc camera bị chặn, chạy từ Terminal có quyền Camera trên desktop macOS.
+
+## Kiểm thử và benchmark M03 — TASK 006
+
+Chạy thủ công từ repository root trên desktop macOS đã cấp quyền camera cho Terminal.
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B experiments/m03/debug_harness.py --debug
+```
+
+Sau khi thoát bằng Q, chạy benchmark tuần tự với overlay debug tắt.
+
+```sh
+mkdir -p .m03-runtime/acceptance
+for run in 1 2 3; do
+  .venv/bin/python -B experiments/m03/debug_harness.py --warmup 15 --seconds 60 \
+    > ".m03-runtime/acceptance/manual-benchmark-$run.log" 2>&1 || break
+done
+```
+
+Log chỉ chứa số liệu. Một lượt thoát sớm trả mã khác 0 hoặc completed=false, cần chạy lại lượt đó. Ghi resolution thực tế và recovery khi so sánh. Mỗi thời lượng đo loại bỏ warm-up. Đo processing latency từ capture đến đánh giá trong AI Core. Preview/lần inference được đếm riêng.

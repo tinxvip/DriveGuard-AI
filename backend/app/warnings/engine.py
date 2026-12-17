@@ -1,5 +1,6 @@
 """Confirm fresh AI signals on a monotonic clock and emit in-memory transitions."""
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import count
 from math import isfinite
@@ -48,6 +49,25 @@ class _Track:
 class _Changes:
     events: list[EventTransition] = field(default_factory=list)
     alerts: list[AlertIntent] = field(default_factory=list)
+    operation: str = "accept"
+
+
+@dataclass(frozen=True, slots=True)
+class ResetObservation:
+    """Diagnostic record taken before clearing an active YES streak."""
+
+    behavior: Behavior
+    operation: str
+    reason: str
+    expired: bool
+    previous_state: WarningState
+    cleared_to: WarningState
+    yes_started_monotonic: float
+    yes_duration_seconds: float
+    deadline_monotonic: float | None
+    timestamp_monotonic: float
+    observed_monotonic: float | None
+    event_id: str | None
 
 
 class TemporalEngine:
@@ -64,6 +84,18 @@ class TemporalEngine:
         self._last_sequence: int | None = None
         self._last_capture: float | None = None
         self._last_evaluation: float | None = None
+        self._reset_observations: list[ResetObservation] | None = None
+
+    @contextmanager
+    def observe_resets(self) -> Iterator[list[ResetObservation]]:
+        """Collect resets until the diagnostic caller consumes them."""
+        previous = self._reset_observations
+        observations: list[ResetObservation] = []
+        self._reset_observations = observations
+        try:
+            yield observations
+        finally:
+            self._reset_observations = previous
 
     def _time(self, now: float | None) -> float:
         now = self._clock() if now is None else now
@@ -92,8 +124,13 @@ class TemporalEngine:
                                               now, reason, ended))
 
     def _clear(self, behavior: Behavior, state: WarningState, reason: str,
-               now: float, changes: _Changes) -> None:
+               now: float, changes: _Changes, *, expired: bool = False) -> None:
         track = self._tracks[behavior]
+        if self._reset_observations is not None and track.yes_since is not None:
+            self._reset_observations.append(ResetObservation(
+                behavior, changes.operation, reason, expired, track.state, state,
+                track.yes_since, track.yes_duration, track.deadline, now, self._last_clock, track.event_id,
+            ))
         if track.event_id is not None:
             self._transition(behavior, EventKind.END, now, reason, changes)
         self._tracks[behavior] = _Track(state=state, reason=reason, last_alert_at=track.last_alert_at)
@@ -102,7 +139,7 @@ class TemporalEngine:
         for behavior, track in self._tracks.items():
             # The exact deadline is still valid, including when tick is called first.
             if track.deadline is not None and now > track.deadline:
-                self._clear(behavior, WarningState.UNKNOWN, track.expiry_reason, track.deadline, changes)
+                self._clear(behavior, WarningState.UNKNOWN, track.expiry_reason, track.deadline, changes, expired=True)
                 self._tracks[behavior].resume_after = track.deadline
 
     def _evidence(self, item: BehaviorResult | None, evaluated: float, now: float) -> _Evidence:
@@ -211,6 +248,7 @@ class TemporalEngine:
                            and {item.behavior for item in frame.behaviors} == set(Behavior)
                            and all(item.signal is Signal.UNKNOWN for item in frame.behaviors))
             if all_unknown and reasons == {"source_interrupted"}:
+                changes.operation = "interrupt"
                 self._close_source(now, "source_interrupted", changes)
                 return self._result(changes)
             if all_unknown and reasons == {"invalid_frame"}:
@@ -254,7 +292,7 @@ class TemporalEngine:
         return self._result(changes)
 
     def tick(self, now: float | None = None) -> EngineResult:
-        changes = _Changes()
+        changes = _Changes(operation="tick")
         self._expire(self._time(now), changes)
         return self._result(changes)
 
@@ -266,12 +304,12 @@ class TemporalEngine:
         self._last_sequence = self._last_capture = self._last_evaluation = None
 
     def interrupt(self, now: float | None = None) -> EngineResult:
-        changes = _Changes()
+        changes = _Changes(operation="interrupt")
         self._close_source(self._time(now), "source_interrupted", changes)
         return self._result(changes)
 
     def end_session(self, now: float | None = None) -> EngineResult:
-        changes = _Changes()
+        changes = _Changes(operation="end_session")
         self._close_source(self._time(now), "session_ended", changes)
         for track in self._tracks.values():
             track.last_alert_at = None

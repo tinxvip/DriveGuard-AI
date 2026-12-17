@@ -94,14 +94,21 @@ class Camera:
             camera.release()
 
     def next(self, sequence: int) -> Frame:
+        frame = self.poll(sequence, timeout=12)
+        if frame is None:
+            raise RuntimeError("Timed out waiting for webcam frame")
+        return frame
+
+    def poll(self, sequence: int, *, timeout: float) -> Frame | None:
+        """Wait for a newer frame, returning None only when the wait expires."""
         with self.condition:
             def ready() -> bool:
                 return self.failure is not None or (
                     self.latest is not None and self.latest.sequence > sequence
                 )
 
-            if not self.condition.wait_for(ready, timeout=12):
-                raise RuntimeError("Timed out waiting for webcam frame")
+            if not self.condition.wait_for(ready, timeout=timeout):
+                return None
             if self.failure is not None:
                 raise self.failure
             assert self.latest is not None

@@ -2,7 +2,10 @@
 from dataclasses import replace
 from math import inf, nextafter
 import unittest
+from unittest.mock import patch
+from uuid import UUID
 
+from backend.app.ai.config import AIConfig
 from backend.app.ai.types import Behavior, BehaviorResult, Evidence, FrameResult, Signal, Validity
 from backend.app.warnings import EventKind, TemporalEngine, WarningState
 
@@ -56,6 +59,58 @@ class WarningEngineTest(unittest.TestCase):
 
     def state(self, result, behavior):
         return next(s for s in result.snapshots if s.behavior is behavior).state
+
+    def test_observer_records_suspected_restart_inside_one_accept(self):
+        with self.engine.observe_resets() as resets:
+            first = self.feed(1., yes=(B01,), ages={"phone": 250.})
+            restarted = self.feed(1.125, yes=(B01,))
+            self.assertIs(first.snapshots[0].state, WarningState.SUSPECTED)
+            self.assertIs(restarted.snapshots[0].state, WarningState.SUSPECTED)
+            self.assertEqual(1.125, restarted.snapshots[0].yes_started_monotonic)
+            self.assertEqual(1, len(resets))
+            reset = resets[0]
+            self.assertEqual((B01, "accept", "stale_evidence", True),
+                             (reset.behavior, reset.operation, reset.reason, reset.expired))
+            self.assertEqual((1., 1.10, 1.10, 1.125), (reset.yes_started_monotonic, reset.deadline_monotonic,
+                                                       reset.timestamp_monotonic, reset.observed_monotonic))
+            self.assertIsNone(reset.event_id)
+            self.feed(1.25, phone_empty=True)
+            self.assertEqual(("phone_empty", False), (resets[-1].reason, resets[-1].expired))
+
+    def test_observer_distinguishes_continuity_tick_and_interrupt(self):
+        engine = self.engine = TemporalEngine(clock=self.clock, ai_config=AIConfig(face_ttl=.5))
+        with engine.observe_resets() as resets:
+            self.feed(1., yes=(B04,))
+            engine.tick(1.251)
+            self.feed(1.375, yes=(B04,))
+            engine.interrupt(1.5)
+            self.assertEqual([("tick", "observation_gap", True), ("interrupt", "source_interrupted", False)],
+                             [(reset.operation, reset.reason, reset.expired) for reset in resets])
+
+    def test_observer_preserves_results_ids_and_lifecycle_when_enabled(self):
+        with patch("backend.app.warnings.engine.uuid4", return_value=UUID(int=42)):
+            observed = TemporalEngine(clock=self.clock)
+            reference = TemporalEngine(clock=self.clock)
+        with observed.observe_resets() as resets:
+            for index in range(53):
+                self.clock.now = index / 8
+                frame = self.make_frame(self.clock.now, yes=(B04,))
+                active = observed.accept(frame)
+                self.assertEqual(reference.accept(frame), active)
+                if index == 12:
+                    self.assertEqual(EventKind.START, active.events[0].kind)
+                if index == 52:
+                    self.assertEqual(6.5, active.alerts[0].issued_monotonic)
+            rejected = observed.accept(frame)
+            self.assertEqual(reference.accept(frame), rejected)
+            self.assertIsNotNone(rejected.rejected_reason)
+            self.assertFalse(resets)
+            ended = observed.tick(7.)
+            self.assertEqual(reference.tick(7.), ended)
+            self.assertEqual(ended.events[0].event_id, resets[0].event_id)
+            self.assertIs(resets[0].previous_state, WarningState.CONFIRMED)
+            self.assertEqual("stale_evidence", resets[0].reason)
+            self.assertEqual(reference.end_session(7.125), observed.end_session(7.125))
 
     def test_all_confirmation_boundaries(self):
         for behavior, threshold in ((B01, 2.), (B02, 2.), (B03, 3.), (B04, 1.5)):

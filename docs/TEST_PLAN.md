@@ -273,3 +273,105 @@ git diff --check
 ```
 
 Thử nghiệm này không cần camera. Các giới hạn nhận diện M03 vẫn áp dụng cho raw signals đưa vào Warning Engine.
+
+## TASK 009 — Preview tích hợp và audio offline
+
+Phần TASK 009 và TASK 010 ghi quy trình kiểm thử lịch sử. Thêm `--yolo-stride 3` khi dùng preview hiện tại để tái lập nhịp YOLO của các lượt đó. TASK 010.2 xác nhận cấu hình giám sát hiện hành.
+
+Automated tests dùng fake clock, fake camera và fake player. Kiểm tra hợp đồng `Camera.poll()` và `Camera.next()`, frame theo đúng thứ tự, ngưỡng xác nhận, cooldown, mất nguồn, đổi độ phân giải, đóng phiên, dedup, mute, queue đầy, hết hạn, lỗi launch, timeout và thu hồi tiến trình.
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m unittest discover -s backend/tests -p 'test_warning*.py' -v
+.venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+Sau khi Reviewer duyệt kiểm thử thủ công, chạy một lệnh mỗi lượt từ Terminal macOS tại desktop. Mô phỏng tại bàn và chỉ ghi số liệu, trạng thái.
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B experiments/m04/warning_preview.py
+.venv/bin/python -B experiments/m04/warning_preview.py --audio
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --warmup 15 --seconds 60
+```
+
+1. Nhìn thẳng, nhấn **C** và kiểm tra calibration. Thử cả bốn hành vi với thời lượng dưới rồi qua ngưỡng B01/B02/B03/B04 2/2/3/1,5 giây, tính từ raw YES liên tục. Ghi riêng ra giấy các ca raw YES thiếu ổn định.
+2. Giữ một hành vi đủ lâu qua cooldown 5 giây. Kiểm tra intent nhắc dùng cùng event ID. Nhấn **M** khi âm đang phát hoặc chờ. Unmute phải đợi intent mới. Kiểm tra âm ngắn dễ phân biệt và hai âm không phát chồng.
+3. Che mặt hoặc ngắt camera ngoài nếu có. Đối chiếu raw của frame cuối, temporal `UNKNOWN`, `END`, hủy audio và recovery. Hiệu chỉnh lại sau khi nguồn được đặt lại. Thoát bằng **Q**, **Esc** hoặc nút đóng cửa sổ, rồi mở lại camera.
+4. Benchmark dùng độ phân giải thực nhận. Giữ sàn preview 10 FPS, mục tiêu 15 FPS và p95 từ capture tới engine dưới 500 ms. Ghi thời điểm launch player riêng với nhận xét nghe thực tế. `completed: false` cho biết lượt benchmark dừng sớm.
+
+Trong lượt triển khai, các bước webcam và nghe âm thật chờ Reviewer kiểm tra báo cáo kỹ thuật.
+
+## TASK 010 — Diagnostic reset, cooldown và benchmark đối chứng
+
+Chạy từ Terminal macOS tại desktop, trong môi trường mô phỏng tại bàn. Thực hiện một lệnh mỗi lượt và thoát bằng **Q** trước khi chạy lệnh kế tiếp. Có thể lưu stdout và stderr dạng log chữ và số.
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B experiments/m04/warning_preview.py --diagnostic --trial b01-reset
+.venv/bin/python -B experiments/m04/warning_preview.py --diagnostic --trial b02-reset
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial b03-cooldown
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial unknown
+```
+
+- **B01/B02.** Hiệu chỉnh bằng **C**, giữ tư thế sử dụng/gọi điện thoại đã thử và đối chiếu từng `streak_reset`. Xem `operation`, `reason`, `expired`, deadline và hai trường frame. So raw NO/UNKNOWN với tuổi evidence. `source_kind: cached` và cùng `source_sequence` chỉ một observation nguồn. `rejected_frame` được ghi riêng.
+- **B03.** Hiệu chỉnh khi nhìn thẳng. Quay đầu ổn định tại bàn và giữ mặt trong vùng quan sát khoảng 10 giây. Đối chiếu intent đầu sau 3 giây raw YES liên tục và intent nhắc cùng event ID trên frame YES hợp lệ đầu tiên ở hoặc sau 5 giây tính từ intent đầu. Nếu event bị ngắt trước mốc nhắc, ghi INCONCLUSIVE cho lượt đó.
+- **UNKNOWN và âm.** Khi có event, che mặt hoặc rời vùng quan sát để kiểm tra UNKNOWN và END. Quan sát hủy audio nếu có intent đang chờ hoặc player đang phát. Nếu âm đã phát xong trước END, ca đó chỉ xác minh được UNKNOWN và END. Đánh giá hai tiếng beep và độ rõ bằng nghe thực tế. Trường `launch_latency_ms` chỉ đo đến lúc tạo được process handle.
+
+Benchmark dùng cùng camera, độ phân giải, ánh sáng và kịch bản ở cả ba chế độ. Chạy ở cùng vị trí, warm-up 15 giây, đo 60 giây. Có thể dùng cùng các lượt mô phỏng B04 tại bàn để B01/B02 không làm thay đổi số lượt phát quá nhiều. Giữ mỗi đợt cách nhau đủ để cooldown kết thúc. Đối chiếu `alert_intents` giữa các lượt và kiểm tra `player_launches` thực tế khi so audio. Lặp các lượt nếu số lần phát hoặc điều kiện thay đổi đáng kể.
+
+```sh
+.venv/bin/python -B experiments/m04/warning_preview.py --warmup 15 --seconds 60
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --warmup 15 --seconds 60
+.venv/bin/python -B experiments/m04/warning_preview.py --no-render --warmup 15 --seconds 60
+```
+
+Lượt đo không bật diagnostic và giữ chế độ audio đã chọn lúc khởi động. `stage_ms` ghi số mẫu, p50 và p95 của camera poll, tuổi frame tại lúc bắt đầu AI, AI processing, `accept`/`tick`, audio dispatch, render, `imshow` và `waitKey`. Mẫu poll và tick bao gồm lượt chưa có frame mới. `capture_to_engine_ms` đo từ capture đến khi nhận kết quả engine. Processing FPS đếm frame chuyển sang AI. Preview FPS đếm frame mới gửi tới cửa sổ. No-render để preview FPS và các số đo GUI là null. Giữ sàn preview 10 FPS, mục tiêu 15 FPS và capture-to-engine p95 dưới 500 ms. Đánh giá throughput trên những lượt có `completed: true`.
+
+## TASK 010.1 — Đối chứng YOLO stride 2 và 3
+
+Chạy từ Terminal macOS ở desktop. Thử tại bàn với cùng camera, độ phân giải, ánh sáng, tư thế, khoảng cách và thời lượng. Mỗi lệnh là một lượt, thoát bằng **Q** trước lượt kế tiếp. Các ca dương tập trung vào B01 sử dụng điện thoại và B02 áp điện thoại vào tai theo tư thế đại diện đã thử ở TASK 010.
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial b01-stride3 --yolo-stride 3 --require-resolution 640x480
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial b01-stride2 --yolo-stride 2 --require-resolution 640x480
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial b02-stride3 --yolo-stride 3 --require-resolution 640x480
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --diagnostic --trial b02-stride2 --yolo-stride 2 --require-resolution 640x480
+```
+
+Đối chiếu `session_summary.longest_continuous_yes_seconds` và các intent của đúng hành vi đang thử. Xác nhận chuỗi YES đạt ít nhất 2 giây, event START và cảnh báo thực tế ở ca dương. Đối chiếu `reset_reasons` và `raw_result_counts` để tách `stale_evidence`, `phone_empty`, phone không khả dụng và các reason grip/hình học. Nếu evidence mất, giữ kết quả UNKNOWN và reset theo hiện trạng. Ghi riêng các tư thế chưa đạt theo hồ sơ nghiệm thu hiện có.
+
+```sh
+.venv/bin/python -B experiments/m04/warning_preview.py --yolo-stride 3 --require-resolution 640x480 --warmup 15 --seconds 60
+.venv/bin/python -B experiments/m04/warning_preview.py --yolo-stride 2 --require-resolution 640x480 --warmup 15 --seconds 60
+.venv/bin/python -B experiments/m04/warning_preview.py --yolo-stride 2 --require-resolution 640x480 --audio --warmup 15 --seconds 60
+.venv/bin/python -B experiments/m04/warning_preview.py --yolo-stride 2 --require-resolution 640x480 --no-render --warmup 15 --seconds 60
+```
+
+Chỉ đối chiếu các lượt có cùng độ phân giải thực nhận, `completed: true` và đo đủ 60 giây. Guard dừng lượt nếu camera trả độ phân giải sai hoặc đổi độ phân giải trong phiên đo. Lượt bị dừng báo `resolution_error` và trạng thái chưa hoàn tất. Camera dùng mode capture hiện có. Nếu máy trả kích thước khác, kiểm tra cấu hình camera và chọn một kích thước thực nhận chung cho cả nhóm lượt trước khi lấy số đối chứng.
+
+`yolo_inference_fps` đếm các lượt gọi YOLO trong cửa sổ đo, kể cả lượt trả empty hoặc lỗi. `stage_ms.yolo_refresh_interval` đo từ capture nguồn YOLO trước đến capture nguồn YOLO kế tiếp trong cùng nguồn. `stage_ms.yolo_capture_to_engine` chỉ tính các frame gọi YOLO. `process_cpu_pct_one_core` là CPU của tiến trình preview và các thread của nó, lấy 100% làm một lõi. Xem riêng số lượt launch khi đối chiếu audio. Sàn preview là 10 FPS, mục tiêu 15 FPS và capture-to-engine p95 dưới 500 ms. No-render chỉ dùng để đối chiếu processing FPS.
+
+## TASK 010.2 — Kiểm chứng mặc định và chốt M04
+
+Chạy toàn bộ regression từ gốc repository. Test CLI kiểm tra mặc định stride 2, hai lựa chọn tường minh và mặc định stride 3 của `AIConfig()`. Giữ các test về biên freshness, UNKNOWN, event, cooldown và hủy âm. Kết quả cuối **100/100 PASS** và `git diff --check` PASS.
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+M04 dùng các trial và benchmark TASK 010.1 đã được Reviewer duyệt. Cả ba lượt benchmark nghiệm thu hoàn tất ở 640×480 với warm-up 15 giây và ít nhất 60 giây đo. Preview stride 2 bật âm đạt 12,29 FPS và capture-to-engine p95 123,07 ms. Lượt này qua sàn 10 FPS và p95 dưới 500 ms, còn mục tiêu 15 FPS chưa đạt. Kết quả reset ghi theo số đếm từng lượt. [Bằng chứng và giới hạn](M04_ACCEPTANCE_REPORT.md)
+
+Khi cần kiểm tra tập trung cho một hồi quy mới, dùng đúng ca liên quan. Từ Terminal macOS, hai lệnh sau chạy cấu hình mặc định hiện hành và cấu hình đối chứng ở cùng điều kiện camera.
+
+```sh
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --require-resolution 640x480
+.venv/bin/python -B experiments/m04/warning_preview.py --audio --yolo-stride 3 --require-resolution 640x480
+```

@@ -258,3 +258,18 @@ export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
 ```
 
 Legacy đối chiếu đủ 60 tín hiệu B01–B04 với M02. Smoke mặc định dùng cùng 15 frame, kiểm tra B03/B04, lịch detector, UNKNOWN, valid empty, B02 priority và evidence đã thực thi gate TASK 006.4. Kết quả B01/B02 ở những nhánh thay đổi được kiểm tra theo hợp đồng và reason chính thức mới. Xem [bằng chứng nghiệm thu](M03_ACCEPTANCE_REPORT.md#task-007--promotion-b01b02-và-bằng-chứng-closeout).
+
+## TASK 008 — Kiểm thử Warning Engine
+
+Dùng fake clock và `FrameResult` tổng hợp để kiểm tra ngay trước, đúng tại và ngay sau biên xác nhận B01/B02/B03/B04 2/2/3/1,5 giây, khoảng trống 250 ms, TTL phone/face/hand 350/250/250 ms và cooldown 5 giây. Tại deadline, `accept` có thể tiếp tục chuỗi dù `tick` chạy trước. Sau deadline, `tick` chỉ có thể hết hạn chuỗi hoặc đóng event.
+
+Test bao phủ duplicate và timestamp sai thứ tự, evidence cache, stale/failed, NO/UNKNOWN, gián đoạn, reset, START/UPDATE/END cùng ID, B02 thay B01, hành vi đồng thời và cooldown giữ event ngay cả khi chưa phát intent. Chạy test foundation riêng hoặc toàn bộ regression M03 và M04 từ gốc repo:
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m unittest discover -s backend/tests -p test_warning_engine.py -v
+.venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+Thử nghiệm này không cần camera. Các giới hạn nhận diện M03 vẫn áp dụng cho raw signals đưa vào Warning Engine.

@@ -144,3 +144,21 @@ curl -fsS -X POST http://127.0.0.1:8000/api/monitoring/stop
 ```
 
 Đợi trạng thái `running` và frame sẵn sàng trước khi hiệu chỉnh hoặc mở `http://127.0.0.1:8000/api/video/stream` trên browser. Preview là stream trong bộ nhớ. Dùng Ctrl+C ở Terminal để shutdown.
+
+## Dashboard localhost — TASK 013
+
+Với runtime M05 đã cài, mở hai cửa sổ Terminal từ gốc repo.
+
+```sh
+MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib" .venv/bin/python -B -m backend.app.main
+```
+
+Thêm `--audio` khi cần bật cảnh báo M04 tại backend. Terminal phải có quyền Camera khi bắt đầu giám sát.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Mở `http://127.0.0.1:5173` bằng Chrome hoặc Cốc Cốc, môi trường trình diễn chính thức. Vite proxy các request `/api` tới `127.0.0.1:8000`. Chọn **Bắt đầu giám sát**, đợi camera có hình rồi nhìn thẳng và chọn **Hiệu chỉnh**. Dùng **Dừng giám sát** trước khi kết thúc kiểm thử. Production build tạo `frontend/dist`. Khi phục vụ build, cấu hình cùng origin cho `/api` và SPA fallback cho các đường dẫn dashboard. [Giới hạn trình duyệt và các ca còn mở](M06_ACCEPTANCE_REPORT.md)

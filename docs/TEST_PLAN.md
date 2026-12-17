@@ -405,3 +405,26 @@ git diff --check
 ```
 
 Test HTTP và multipart dùng service giả, frame tổng hợp và SQLite tạm. Kiểm tra import chưa tạo monitoring service, lifespan tạo đúng một service và gọi cleanup khi thoát, các trạng thái HTTP khi start/stop/calibrate, serialized raw và temporal, giới hạn history và lịch sử suy giảm. Test stream xác minh cùng một phần JPEG được gửi cho nhiều client, client chậm bỏ frame trung gian, client ngắt kết nối để các client khác tiếp tục, và stream kết thúc khi dừng hoặc mất frame. Smoke Uvicorn trên cổng loopback tạm xác minh startup, idle HTTP và shutdown với history tạm. Thử nghiệm này không cần webcam.
+
+## TASK 013 — Dashboard frontend
+
+Từ gốc repo, chạy:
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib" .venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+Vitest kiểm tra REST, polling không chồng request, phản hồi cũ đến sau lệnh dừng, phục hồi kết nối, phân biệt tín hiệu thô với trạng thái theo thời gian và việc đọc/retry/hủy MJPEG.
+
+Kiểm tra bốn trang ở 884×470 và ở desktop từ 1280×720. Đối chiếu layout camera/trạng thái, vị trí điều khiển, điều hướng bàn phím và nhãn trạng thái. Smoke với backend cục bộ kiểm tra mở camera, chờ khung hình, hiệu chỉnh, dừng, lỗi nguồn/mất kết nối và tải lại lịch sử. Đối chiếu số liệu hiển thị với các snapshot và bản ghi thật của API.
+
+## TASK 013.1 — Chờ JPEG đầu tiên
+
+Regression kiểm tra request mở lúc starting, JPEG hết hạn trong lúc encode, timeout 4 giây, Stop trong lúc chờ và shutdown. Gọi Health và điều khiển monitoring trong lúc request MJPEG chờ. Sau Stop, xác minh request cũ kết thúc và request mới nhận JPEG của phiên mới.
+
+Reviewer đã xác minh camera trên Cốc Cốc. Trình diễn chính thức dùng Chrome hoặc Cốc Cốc. Safari vẫn thiếu hình ảnh và kế hoạch TASK 013.2 đã hủy. Việc xác minh Stop → Start lại trên Cốc Cốc, âm báo B01/B02 và vận hành liên tục thuộc M07. [Kết quả nghiệm thu M06](M06_ACCEPTANCE_REPORT.md) · [Ca kiểm thử còn mở](M07_HANDOFF.md)

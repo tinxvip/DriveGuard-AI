@@ -7,4 +7,6 @@ M04 đã hoàn thành **COMPLETED WITH KNOWN LIMITATIONS**, gồm xác nhận th
 
 M05 đã hoàn thành **COMPLETED WITH KNOWN LIMITATIONS** với REST/MJPEG trên localhost và lịch sử SQLite một bảng. Smoke thủ công xác minh lưu hai event B04 và stream MJPEG sau khi khởi động lại. [Nghiệm thu và bàn giao M05](docs/M05_ACCEPTANCE_REPORT.md) · [Cách chạy backend](docs/SETUP.md#backend-localhost--task-012) · [API contract](docs/API_SPEC.md)
 
+M06 đã hoàn thành **COMPLETED WITH KNOWN LIMITATIONS**. Dashboard React tiếng Việt gồm Giám sát, Lịch sử, Thống kê phiên và Cài đặt chỉ đọc. Dùng Chrome hoặc Cốc Cốc cho buổi trình diễn. Reviewer đã xác minh camera trên Cốc Cốc, hiệu chỉnh và cập nhật trạng thái. Safari chưa hiển thị camera. Lỗi âm báo và reset B01/B02 cùng ca Stop → Start lại trên Cốc Cốc được bàn giao cho M07. [Nghiệm thu M06](docs/M06_ACCEPTANCE_REPORT.md) · [Bàn giao M07](docs/M07_HANDOFF.md) · [Cách chạy](docs/SETUP.md#dashboard-localhost--task-013)
+
 Đọc [AGENTS.md](AGENTS.md), [TASKS.md](TASKS.md) và tài liệu trước khi triển khai. Kết quả nhận diện hiện tại được xác minh trong mô phỏng tại bàn, chưa được xác minh trong điều kiện lái xe thực tế. Chỉ thử nghiệm khi xe đỗ hoặc trong mô phỏng.

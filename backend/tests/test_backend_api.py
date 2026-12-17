@@ -13,7 +13,7 @@ import httpx
 import numpy as np
 
 from backend.app.ai.types import Behavior, BehaviorResult, Signal
-from backend.app.api.streaming import encode_jpeg
+from backend.app.api.streaming import LatestJpeg, encode_jpeg
 from backend.app.database.events import CompletedEvent, EventHistory
 from backend.app.database.writer import PersistenceStatus
 from backend.app.main import create_app, main
@@ -225,6 +225,70 @@ class BackendApiTest(unittest.IsolatedAsyncioTestCase):
     def set_frame(self, number):
         self.service.frame = Frame(number, monotonic(), np.full((16, 16, 3), number * 30, np.uint8))
 
+    async def connect_waiting_video(self):
+        feed = self.app.state.runtime.stream
+        waiting = asyncio.Event()
+        wait = feed._changed.wait
+
+        async def observe_wait():
+            waiting.set()
+            return await wait()
+
+        with patch.object(feed._changed, "wait", side_effect=observe_wait):
+            queue, task = await self.connect_video()
+            await asyncio.wait_for(waiting.wait(), 1)
+        self.assertTrue(queue.empty())
+        return queue, task
+
+    async def test_mjpeg_waits_from_starting_for_first_jpeg_without_blocking_api(self):
+        self.assertEqual(202, (await self.client.post("/api/monitoring/start")).status_code)
+        self.service.state = replace(self.service.state, phase=MonitoringPhase.STARTING)
+        queue, task = await self.connect_waiting_video()
+        health = await asyncio.wait_for(self.client.get("/api/health"), 1)
+        self.assertEqual("starting", health.json()["monitoring_phase"])
+        self.assertEqual(200, (await self.client.post("/api/monitoring/start")).status_code)
+        self.assertEqual(1, self.service.opened)
+        self.service.state = replace(self.service.state, phase=MonitoringPhase.RUNNING)
+        self.set_frame(1)
+        self.assertEqual(200, (await self.message(queue))["status"])
+        self.assertTrue((await self.message(queue))["body"].startswith(b"--frame\r\n"))
+        self.assertEqual(200, (await self.client.post("/api/monitoring/stop")).status_code)
+        await asyncio.wait_for(task, 1)
+
+    async def test_mjpeg_first_jpeg_timeout_returns_503(self):
+        await self.client.post("/api/monitoring/start")
+        started = monotonic()
+        response = await asyncio.wait_for(self.client.get("/api/video/stream"), 6)
+        self.assertGreaterEqual(monotonic() - started, 4.)
+        self.assertEqual(503, response.status_code)
+        self.assertEqual({"detail": "Camera frame unavailable"}, response.json())
+        self.assertEqual("running", (await self.client.get("/api/monitoring/status")).json()["phase"])
+
+    async def test_stop_interrupts_jpeg_wait_before_next_session(self):
+        await self.client.post("/api/monitoring/start")
+        waiting, task = await self.connect_waiting_video()
+        self.service.release_stop.clear()
+        stop = asyncio.create_task(self.client.post("/api/monitoring/stop"))
+        try:
+            self.assertTrue(await asyncio.to_thread(self.service.stop_entered.wait, 1))
+            self.assertEqual(409, (await self.message(waiting))["status"])
+            self.assertIn(b"Monitoring is stopped or stopping", (await self.message(waiting))["body"])
+            await asyncio.wait_for(task, 1)
+            self.assertEqual("stopping", (await self.client.get("/api/monitoring/status")).json()["phase"])
+            self.assertEqual(409, (await self.client.post("/api/monitoring/start")).status_code)
+        finally:
+            self.service.release_stop.set()
+            response = await stop
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(202, (await self.client.post("/api/monitoring/start")).status_code)
+        next_stream, next_task = await self.connect_waiting_video()
+        self.set_frame(1)
+        self.assertEqual(200, (await self.message(next_stream))["status"])
+        self.assertTrue((await self.message(next_stream))["body"].startswith(b"--frame\r\n"))
+        self.assertTrue(waiting.empty())
+        await self.client.post("/api/monitoring/stop")
+        await asyncio.wait_for(next_task, 1)
+
     async def test_mjpeg_shares_encoded_parts_and_skips_backlog_for_slow_client(self):
         await self.client.post("/api/monitoring/start")
         encoder_threads = []
@@ -294,6 +358,53 @@ class BackendApiTest(unittest.IsolatedAsyncioTestCase):
             await parts.aclose()
         self.assertEqual(1, service.closed)
         self.assertEqual(1, service.stopped)
+
+
+class LatestJpegTest(unittest.IsolatedAsyncioTestCase):
+    async def test_expired_encode_is_discarded_and_waiter_receives_next_fresh_frame(self):
+        frame = Frame(1, 1., np.zeros((16, 16, 3), np.uint8))
+        now = 1.24
+        entered = asyncio.Event()
+        release = Event()
+        loop = asyncio.get_running_loop()
+
+        def encode(source):
+            if source.sequence == 1:
+                loop.call_soon_threadsafe(entered.set)
+                if not release.wait(2):
+                    raise AssertionError("Timed out waiting to finish first encode")
+            return encode_jpeg(source)
+
+        def source():
+            return frame if frame is not None and now <= frame.captured + .25 else None
+
+        feed = LatestJpeg(source, clock=lambda: now, encode=encode)
+        waiting = asyncio.create_task(feed.first_frame())
+        publishing = asyncio.create_task(feed.refresh())
+        try:
+            await asyncio.wait_for(entered.wait(), 1)
+            now = 1.26
+            frame = Frame(2, 1.25, np.full((16, 16, 3), 255, np.uint8))
+            release.set()
+            await asyncio.wait_for(publishing, 1)
+            self.assertFalse(waiting.done())
+            self.assertIsNone(await feed.first_frame(timeout=0))
+            await feed.refresh()
+            first = await asyncio.wait_for(waiting, 1)
+            self.assertIsNotNone(first)
+            self.assertEqual(frame.captured, first.captured)
+        finally:
+            release.set()
+            feed.close()
+            await asyncio.gather(waiting, publishing, return_exceptions=True)
+
+    async def test_shutdown_interrupts_first_frame_wait(self):
+        feed = LatestJpeg(lambda: None)
+        waiting = asyncio.create_task(feed.first_frame())
+        await asyncio.sleep(0)
+        self.assertFalse(waiting.done())
+        feed.close()
+        self.assertIsNone(await asyncio.wait_for(waiting, 1))
 
 
 class BackendLaunchTest(unittest.TestCase):

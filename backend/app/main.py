@@ -132,7 +132,7 @@ def create_app(service_factory: Callable[[], MonitoringService] = MonitoringServ
         phase = runtime.monitoring.status().phase
         if runtime.stopping.locked():
             raise _media_error(MonitoringPhase.STOPPING)
-        if phase is not MonitoringPhase.RUNNING or runtime.monitoring.latest_frame() is None:
+        if phase not in (MonitoringPhase.STARTING, MonitoringPhase.RUNNING):
             raise _media_error(phase)
         first = await runtime.stream.first_frame()
         phase = runtime.monitoring.status().phase

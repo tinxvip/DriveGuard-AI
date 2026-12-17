@@ -25,4 +25,4 @@ Snapshot cuối có 2 event xác nhận, 2 event hoàn tất, `pending = 0`, `lo
 
 Dashboard dùng REST polling cho trạng thái, MJPEG cho preview và danh sách event hoàn tất cho History. Hiển thị riêng raw và temporal state, trạng thái audio và cảnh báo lịch sử suy giảm. Khi stream kết thúc do mất frame hoặc Stop, dùng status để quyết định khi nào kết nối lại. [API contract](API_SPEC.md) · [Kiến trúc](ARCHITECTURE.md) · [Cách chạy backend](SETUP.md#backend-localhost--task-012)
 
-M06 chờ phê duyệt kế hoạch riêng.
+[Kết quả nghiệm thu M06](M06_ACCEPTANCE_REPORT.md).

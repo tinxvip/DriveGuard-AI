@@ -34,6 +34,7 @@ class LatestJpeg:
         self._encode = encode
         self._clock = clock
         self._interval = interval
+        self._session = 0
         self._generation = 0
         self._key: tuple[int, float] | None = None
         self._latest: _EncodedFrame | None = None
@@ -45,8 +46,13 @@ class LatestJpeg:
         previous.set()
 
     def invalidate(self) -> None:
-        self._generation += 1
+        self._session += 1
         self._key = None
+        self._discard()
+
+    def _discard(self) -> None:
+        # End an active stream on frame loss without ending a session's JPEG wait.
+        self._generation += 1
         self._latest = None
         self._signal()
 
@@ -66,7 +72,8 @@ class LatestJpeg:
         frame = self._source()
         if frame is None:
             if self._key is not None:
-                self.invalidate()
+                self._key = None
+                self._discard()
             return
         key = frame.sequence, frame.captured
         if self._key == key:
@@ -79,26 +86,26 @@ class LatestJpeg:
         if generation != self._generation:
             return
         if self._source() is None:
-            self.invalidate()
+            self._key = None
+            self._discard()
         elif jpeg and self._clock() <= frame.captured + CONTINUITY_SECONDS:
             header = (f"--frame\r\nContent-Type: image/jpeg\r\n"
                       f"Content-Length: {len(jpeg)}\r\n\r\n").encode("ascii")
             self._latest = _EncodedFrame(generation, frame.captured, header + jpeg + b"\r\n")
             self._signal()
         elif self._fresh() is None:
-            self.invalidate()
-            self._key = key
+            self._discard()
 
     async def run(self) -> None:
         while not self._closed:
             await self.refresh()
             await asyncio.sleep(self._interval)
 
-    async def first_frame(self, timeout: float = .25) -> _EncodedFrame | None:
-        generation = self._generation
+    async def first_frame(self, timeout: float = 4.) -> _EncodedFrame | None:
+        session = self._session
         try:
             async with asyncio.timeout(timeout):
-                while not self._closed and generation == self._generation:
+                while not self._closed and session == self._session:
                     frame = self._fresh()
                     if frame is not None:
                         return frame

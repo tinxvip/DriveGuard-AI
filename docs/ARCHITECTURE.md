@@ -25,7 +25,7 @@ AIPipeline công bố luật B01/B02 của TASK 006.4 mặc định. Khi YOLO c�
 
 Preview OpenCV dùng lại camera worker giữ frame mới nhất trong bộ nhớ. Caller của preview chờ tối đa 25 ms mỗi lượt, chuyển nguyên `FrameResult` từ AI Core sang TemporalEngine và gọi `tick()` khi chưa có frame mới. Cả hai dùng chung monotonic clock. Khi capture lỗi hoặc hết hạn chờ nguồn 12 giây, caller chuyển kết quả `AIPipeline.interrupt()` vào engine và thử mở lại tối đa một lần trong phiên sau khi đã join camera cũ. Đổi độ phân giải đặt ranh giới nguồn mới. Thoát phiên gọi `end_session()` trước khi giải phóng camera.
 
-Tầng audio offline nhận alert intent và event transition từ engine. Một worker phát âm bằng `afplay`, giữ tối đa hai intent chờ và một player. Việc phát hoặc lỗi ở tầng này không tác động vòng đời event. Thiết kế browser audio ở phần kiến trúc ứng dụng áp dụng cho giao diện web ở milestone sau. [Chính sách audio và contract tích hợp](M04_HANDOFF.md#tích-hợp-và-audio-offline-task-009)
+Tầng audio offline nhận alert intent và event transition từ engine. Một worker phát âm bằng `afplay`, giữ tối đa hai intent chờ và một player. Việc phát hoặc lỗi ở tầng này không tác động vòng đời event. Dashboard chỉ hiển thị trạng thái audio từ backend. [Chính sách audio và contract tích hợp](M04_HANDOFF.md#tích-hợp-và-audio-offline-task-009)
 
 ## Cấu hình giám sát M04 sau nghiệm thu TASK 010.2
 
@@ -44,3 +44,11 @@ Lifespan tạo một `MonitoringService` và một tác vụ JPEG cho ứng dụ
 Tác vụ JPEG lấy frame mới nhất qua service, encode trên thread ngoài inference rồi cập nhật một ô JPEG dùng chung trong RAM. Mỗi client đọc ô hiện tại khi sẵn sàng, nên client chậm có thể bỏ qua frame. Stop hoặc mất frame làm stream kết thúc. [API contract](API_SPEC.md)
 
 M05 đã hoàn thành **COMPLETED WITH KNOWN LIMITATIONS**. Bằng chứng smoke, giới hạn của lượt thử và hướng bàn giao dashboard nằm trong [hồ sơ nghiệm thu M05](M05_ACCEPTANCE_REPORT.md).
+
+## Dashboard React — TASK 013
+
+Vite phục vụ dashboard trên loopback và chuyển `/api` tới FastAPI cùng origin từ góc nhìn trình duyệt. App dùng một vòng polling trạng thái tuần tự, đợi một giây sau khi request trước hoàn tất. Khi có lệnh điều khiển, app hủy lượt đọc đang chờ, bỏ phản hồi của lượt cũ và đọc lại sau lệnh. Mất kết nối xóa snapshot khỏi màn hình, kiểm tra lại Health trước khi khôi phục polling trạng thái. History tải riêng và có thể thử lại độc lập.
+
+Trang Giám sát đọc MJPEG theo từng part JPEG từ stream M05 và giữ khung hình mới nhất trong bộ nhớ trình duyệt. Khi mất khung hình hoặc rời trang, app xóa frame và giải phóng reader. Trong lúc phiên còn cung cấp nguồn, app thử lại tối đa bốn lần mỗi đợt gián đoạn với thời gian chờ tăng dần. Nút thử lại khởi động một đợt mới. Camera và audio vẫn do monitoring owner tại backend điều phối.
+
+Trang Thống kê dùng thời lượng và số đếm của phiên hiện tại. Trang Cài đặt trình bày các trường trạng thái M05 và cấu hình mặc định đã nghiệm thu ở chế độ chỉ đọc. [API contract](API_SPEC.md) · [Giao diện](UI_UX.md)

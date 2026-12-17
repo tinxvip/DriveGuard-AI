@@ -48,12 +48,14 @@ class WarningMonitor:
 
     def __init__(self, core: AIPipeline, engine: TemporalEngine, audio: AudioWorker,
                  camera: Callable[[], AbstractContextManager[CameraSource]], *,
-                 clock: Callable[[], float] = monotonic, measure: bool = False) -> None:
+                 clock: Callable[[], float] = monotonic, measure: bool = False,
+                 on_result: Callable[[EngineResult], None] | None = None) -> None:
         self._core = core
         self._engine = engine
         self._audio = audio
         self._camera_factory = camera
         self._clock = clock
+        self._on_result = on_result
         self._resources = ExitStack()
         self._camera: CameraSource | None = None
         self._recovery_used = False
@@ -87,9 +89,14 @@ class WarningMonitor:
         self._sequence = 0
         self._last_frame_at = self._clock()
 
+    def _deliver(self, result: EngineResult) -> None:
+        self._timed("audio_dispatch", self._audio.apply, result)
+        if self._on_result is not None:
+            self._on_result(result)
+
     def _interrupt(self) -> EngineResult:
         result = self._timed("temporal_interrupt", self._engine.accept, self._core.interrupt())
-        self._timed("audio_dispatch", self._audio.apply, result)
+        self._deliver(result)
         self._boundary = self._clock()
         self._resolution = None
         return result
@@ -114,14 +121,14 @@ class WarningMonitor:
         self._camera = None
         try:
             result = self._engine.end_session()
-            self._audio.apply(result)
+            self._deliver(result)
             return result
         finally:
             self._resources.close()
 
     def _waiting(self) -> MonitoringUpdate:
         result = self._timed("temporal_tick", self._engine.tick)
-        self._timed("audio_dispatch", self._audio.apply, result)
+        self._deliver(result)
         return MonitoringUpdate(result, self._last_raw, "waiting")
 
     def step(self) -> MonitoringUpdate:
@@ -157,5 +164,5 @@ class WarningMonitor:
                                     FrameInput(frame.sequence, frame.captured, frame.pixels))
         result = self._timed("temporal_accept", self._engine.accept, self._last_raw)
         processing_ms = (self._clock() - frame.captured) * 1000
-        self._timed("audio_dispatch", self._audio.apply, result)
+        self._deliver(result)
         return MonitoringUpdate(result, self._last_raw, "live", frame, processing_ms)

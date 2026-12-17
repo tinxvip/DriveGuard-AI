@@ -26,6 +26,7 @@ build/
 *.db
 *.sqlite
 *.sqlite3
+/.driveguard/
 
 # AI model weights
 *.pt

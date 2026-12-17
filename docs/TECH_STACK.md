@@ -1,5 +1,5 @@
 # Stack dự kiến
-Python 3.11 x86_64, venv, FastAPI/Uvicorn/Pydantic/SQLAlchemy/SQLite; YOLO11n ONNX với ONNX Runtime CPU, OpenCV contrib, NumPy và MediaPipe Tasks. React/TypeScript/Vite/Tailwind/shadcn/ui/Recharts/Lucide React; Node 22 LTS (bản tương thích Vite). Git, VS Code, Codex. Colab tùy chọn. Phiên bản dependency chưa khóa: kiểm tra wheel Intel và import/inference thật trước, sau đó lưu requirements và npm lockfile. PyTorch, Torchvision và Ultralytics dùng trong môi trường export hoặc nghiên cứu riêng. Kiểm tra giấy phép model/thư viện trước khi phân phối.
+Python 3.11 x86_64 và venv. TASK 011 dùng `sqlite3` của Python để lưu lịch sử. TASK 012 dùng FastAPI 0.168.2, Uvicorn 0.58.0 và Pydantic 2.14.4. `backend/requirements-api.lock.txt` khóa layer API riêng, `backend/requirements-api-test.lock.txt` bổ sung HTTPX cho test. AI giữ YOLO11n ONNX với ONNX Runtime CPU, OpenCV contrib, NumPy và MediaPipe Tasks. React/TypeScript/Vite và Node thuộc M06. Git, VS Code, Codex. Colab tùy chọn. PyTorch, Torchvision và Ultralytics dùng trong môi trường export hoặc nghiên cứu riêng. Kiểm tra giấy phép model/thư viện trước khi phân phối.
 
 ## Kết quả kiểm tra đóng gói M01
 

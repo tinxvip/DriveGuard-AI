@@ -1,2 +1,2 @@
 # Tổng quan
-Tên: DriveGuard AI. Đề tài đại học, cá nhân, dưới 1 tháng, mục tiêu 0 VNĐ. Camera laptop, Mac Intel. Tài xế bắt đầu/dừng giám sát và nhận cảnh báo; quản trị viên xem lịch sử, thống kê, cấu hình; cùng một người có thể thực hiện cả hai vai trò. Mục tiêu phát hiện dấu hiệu quan sát được, không suy đoán trạng thái nhận thức. Pretrained baseline, fine-tune nếu cần; yêu cầu giảng viên chưa rõ.
+Tên: DriveGuard AI. Đề tài đại học, cá nhân, dưới 1 tháng, mục tiêu 0 VNĐ. Camera laptop, Mac Intel. Người dùng bắt đầu hoặc dừng giám sát, nhận cảnh báo, xem trạng thái và lịch sử event. Mục tiêu phát hiện dấu hiệu quan sát được, không suy đoán trạng thái nhận thức. Pretrained baseline, fine-tune nếu cần; yêu cầu giảng viên chưa rõ.

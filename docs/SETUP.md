@@ -120,3 +120,27 @@ done
 ```
 
 Log chỉ chứa số liệu. Một lượt thoát sớm trả mã khác 0 hoặc completed=false, cần chạy lại lượt đó. Ghi resolution thực tế và recovery khi so sánh. Mỗi thời lượng đo loại bỏ warm-up. Đo processing latency từ capture đến đánh giá trong AI Core. Preview/lần inference được đếm riêng.
+
+## Backend localhost — TASK 012
+
+Từ gốc repo, cài layer API vào `.venv` đã có runtime AI. Dùng lock AI làm constraint và chọn wheel đã kiểm thử trên Python 3.11 macOS Intel.
+
+```sh
+.venv/bin/python -B -m pip install --only-binary=:all: \
+  -c backend/requirements-ai.lock.txt -r backend/requirements-api.lock.txt
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m backend.app.main
+```
+
+Launcher dùng `127.0.0.1:8000` và một Uvicorn worker. Thêm `--audio` vào lệnh launcher để bật âm báo offline. Khi thử camera, dùng Terminal macOS trên desktop đã có quyền Camera. Camera chỉ mở sau yêu cầu Start.
+
+```sh
+curl -fsS http://127.0.0.1:8000/api/health
+curl -fsS -X POST http://127.0.0.1:8000/api/monitoring/start
+curl -fsS http://127.0.0.1:8000/api/monitoring/status
+curl -fsS -X POST http://127.0.0.1:8000/api/monitoring/calibrate
+curl -fsS 'http://127.0.0.1:8000/api/events?limit=10'
+curl -fsS -X POST http://127.0.0.1:8000/api/monitoring/stop
+```
+
+Đợi trạng thái `running` và frame sẵn sàng trước khi hiệu chỉnh hoặc mở `http://127.0.0.1:8000/api/video/stream` trên browser. Preview là stream trong bộ nhớ. Dùng Ctrl+C ở Terminal để shutdown.

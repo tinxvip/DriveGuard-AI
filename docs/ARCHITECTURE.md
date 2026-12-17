@@ -1,5 +1,5 @@
 # Kiến trúc
-Modular monolith backend FastAPI, frontend React. Webcam→OpenCV→AI→behavior engine→temporal engine→shared latest result→MJPEG/WS, event logger SQLite. Một background worker sở hữu camera và model, buffer giới hạn, bỏ frame cũ, thread-safe snapshot. REST điều khiển, WS trạng thái và cảnh báo, MJPEG video. Một Uvicorn worker, localhost, CORS chỉ origin dev. Browser phát âm thanh sau thao tác Start; xử lý autoplay failure. Dừng/exception/shutdown phải release camera và đóng event/session. Không lưu ảnh/video. Frontend src/components, pages, hooks, services, types; backend app/api, core, database, models, schemas, services, ai, tests. experiments/ và model_weights/ chỉ tạo khi cần.
+Backend chạy FastAPI/Uvicorn với một worker trên localhost. Một monitoring worker điều phối AI, TemporalEngine và audio M04. Camera capture có một owner. Service giữ snapshot và frame mới nhất trong RAM. Event đã kết thúc đi qua queue hữu hạn tới SQLite writer. REST cung cấp điều khiển, trạng thái và lịch sử. MJPEG cung cấp preview. React thuộc M06. Webcam và landmark chỉ nằm trên đường xử lý trực tiếp.
 
 ## Pipeline POC M02
 
@@ -30,3 +30,17 @@ Tầng audio offline nhận alert intent và event transition từ engine. Một
 ## Cấu hình giám sát M04 sau nghiệm thu TASK 010.2
 
 Điểm vào preview M04 khởi tạo AI Core với YOLO stride 2 trên frame xử lý. `--yolo-stride 3` chọn nhịp đối chiếu tường minh. Cấu hình mặc định của AI Core M03 vẫn dùng stride 3. Timestamp nguồn, freshness và quyết định của TemporalEngine theo cùng hợp đồng hiện hành. Preview phát WAV hai âm qua worker audio với vòng đời TASK 009 và TASK 010. [Hồ sơ nghiệm thu M04](M04_ACCEPTANCE_REPORT.md)
+
+## Nền tảng M05 — TASK 011
+
+`MonitoringService` gọi `WarningMonitor` trên owner thread và khởi tạo riêng YOLO stride 2 cho monitoring. `WarningMonitor` chuyển kết quả sang audio trước khi báo cho service ghi nhận END. SQLite writer nhận bản ghi qua thao tác enqueue không chờ. Stop đặt yêu cầu kết thúc, đợi owner đóng event và camera, rồi thử flush trong thời hạn cấu hình. Trạng thái SQLite suy giảm được công bố riêng trong snapshot để luồng nhận diện và cảnh báo tiếp tục.
+
+TASK 012 dùng các phương thức start, stop, request calibration, status, latest frame và history của service. [Schema](DATABASE.md) · [API contract](API_SPEC.md)
+
+## REST và MJPEG — TASK 012
+
+Lifespan tạo một `MonitoringService` và một tác vụ JPEG cho ứng dụng. Import module chỉ tạo ứng dụng FastAPI. Stop và truy vấn SQLite chạy ngoài HTTP event loop, còn camera chỉ mở khi service nhận Start. Shutdown đóng stream, yêu cầu service thu hồi monitor, audio và persistence, đồng thời giữ chốt ownership nếu camera chưa xác nhận release.
+
+Tác vụ JPEG lấy frame mới nhất qua service, encode trên thread ngoài inference rồi cập nhật một ô JPEG dùng chung trong RAM. Mỗi client đọc ô hiện tại khi sẵn sàng, nên client chậm có thể bỏ qua frame. Stop hoặc mất frame làm stream kết thúc. [API contract](API_SPEC.md)
+
+M05 đã hoàn thành **COMPLETED WITH KNOWN LIMITATIONS**. Bằng chứng smoke, giới hạn của lượt thử và hướng bàn giao dashboard nằm trong [hồ sơ nghiệm thu M05](M05_ACCEPTANCE_REPORT.md).

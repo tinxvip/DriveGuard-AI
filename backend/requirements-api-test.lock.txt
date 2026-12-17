@@ -1,0 +1,5 @@
+# Test client dependencies; the server does not use them.
+-r requirements-api.lock.txt
+certifi==2026.11.20
+httpcore==1.0.9
+httpx==0.29.0

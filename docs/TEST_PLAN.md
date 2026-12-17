@@ -1,5 +1,5 @@
 # Test plan
-Unit: EAR geometry, pose thresholds, phone proximity, B02 precedence, monotonic timing, brief blink, missing/stale observations, cooldown and event dedup. Integration: start/stop twice, camera denied/disconnected, model load fail, DB persistence, filters, delete active event rejected, settings validation, WS reconnect, MJPEG, shutdown. UI: four routes, loading/empty/error/unknown, sound permission, keyboard, real data. AI evaluation: consented live enactments in simulation or while parked, with timestamp labels and metrics only; include normal, phone use/call, head turn, eye closure, glasses, lighting, occlusion; separate tuning and test by person/session where possible. Label per behavior with timestamps; report per-class precision/recall/F1, support, multi-label confusion per class, false alarms per minute, FPS, processing latency and alert latency separately. Record hardware, resolution, versions, sample counts and limitations. Targets F1>=0.85, 10–15 FPS, processing <500ms; report actual even if below target. No fabricated results.
+Unit: EAR geometry, pose thresholds, phone proximity, B02 precedence, monotonic timing, brief blink, missing/stale observations, cooldown và event dedup. Integration: start/stop lặp, lỗi camera/model, SQLite cho event hoàn tất, queue đầy, shutdown và MJPEG khi có transport. UI: monitoring/history, dữ liệu thật, trạng thái loading/empty/error/unknown và thao tác bàn phím. Đánh giá AI dùng mô phỏng có đồng ý tại bàn hoặc khi xe đỗ, ghi nhãn thời gian và số liệu. Tách tuning khỏi tập đánh giá nếu có thể. Báo precision, recall, F1, support, false alarm, FPS, processing latency và alert latency riêng. Ghi phần cứng, độ phân giải, phiên bản, số mẫu và giới hạn. Giữ mục tiêu F1 ≥ 0,85, 10–15 FPS, processing latency dưới 500 ms và báo kết quả thực tế.
 
 
 ## Kiểm tra dependency M01
@@ -375,3 +375,33 @@ Khi cần kiểm tra tập trung cho một hồi quy mới, dùng đúng ca liê
 .venv/bin/python -B experiments/m04/warning_preview.py --audio --require-resolution 640x480
 .venv/bin/python -B experiments/m04/warning_preview.py --audio --yolo-stride 3 --require-resolution 640x480
 ```
+
+## TASK 011 — Monitoring service và SQLite history
+
+Chạy từ gốc repo với database tạm, camera giả, detector giả và player giả:
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m unittest backend.tests.test_event_history backend.tests.test_monitoring_service -v
+.venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+Kiểm tra schema đúng năm cột, trùng ID giữ nguyên bản ghi, đọc lại sau mở DB và từ chối dữ liệu sai. Kiểm tra start/stop lặp, một owner, hiệu chỉnh trên owner thread, stride 2, chỉ ghi END, duration monotonic và timestamp của deadline khi tick xử lý trễ. Lỗi khởi tạo hoặc ghi SQLite, queue đầy và flush quá hạn phải báo suy giảm lịch sử. Nhận diện và audio vẫn tiếp tục khi lỗi nằm ở tầng lưu trữ.
+
+Stop trả về sau lần thử flush có thời hạn. Xem trạng thái persistence để phân biệt kết thúc owner với việc mất hoặc chậm ghi lịch sử. Khi camera chưa xác nhận release, service giữ chốt ownership và báo lỗi thay vì tạo thêm camera owner.
+
+## TASK 012 — REST và MJPEG localhost
+
+Từ gốc repo, cài layer test API riêng và giữ các phiên bản AI theo lock:
+
+```sh
+.venv/bin/python -B -m pip install --only-binary=:all: \
+  -c backend/requirements-ai.lock.txt -r backend/requirements-api-test.lock.txt
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m unittest backend.tests.test_backend_api -v
+.venv/bin/python -B -m unittest discover -s backend/tests
+git diff --check
+```
+
+Test HTTP và multipart dùng service giả, frame tổng hợp và SQLite tạm. Kiểm tra import chưa tạo monitoring service, lifespan tạo đúng một service và gọi cleanup khi thoát, các trạng thái HTTP khi start/stop/calibrate, serialized raw và temporal, giới hạn history và lịch sử suy giảm. Test stream xác minh cùng một phần JPEG được gửi cho nhiều client, client chậm bỏ frame trung gian, client ngắt kết nối để các client khác tiếp tục, và stream kết thúc khi dừng hoặc mất frame. Smoke Uvicorn trên cổng loopback tạm xác minh startup, idle HTTP và shutdown với history tạm. Thử nghiệm này không cần webcam.

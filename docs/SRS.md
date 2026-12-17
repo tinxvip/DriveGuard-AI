@@ -19,23 +19,17 @@
 - FR17: Bật/tắt âm thanh
 - FR18: Lưu sự kiện
 - FR19: Danh sách lịch sử
-- FR20: Lọc loại
-- FR21: Lọc thời gian
-- FR22: Chi tiết
-- FR23: Xóa lịch sử có xác nhận
-- FR24: Tổng sự kiện
-- FR25: Theo loại
-- FR26: Theo ngày
-- FR27: Thời gian giám sát
-- FR28: Biểu đồ
-- FR29: Ngưỡng thời gian
-- FR30: Cooldown
-- FR31: Bật/tắt từng detector
-- FR32: Reset cấu hình
+- FR20–FR23: Bộ lọc, chi tiết và xóa lịch sử chờ phạm vi riêng.
+- FR24: Số event và alert intent của phiên hiện tại trong bộ nhớ.
+- FR25–FR26: Thống kê nhiều phiên theo loại và ngày chờ phạm vi riêng.
+- FR27: Thời gian giám sát của phiên hiện tại.
+- FR28: Biểu đồ phân tích chờ phạm vi riêng.
+- FR29–FR30: Áp dụng ngưỡng xác nhận và cooldown đã nghiệm thu.
+- FR31–FR32: Cấu hình detector và reset settings chờ phạm vi riêng.
 ## NFR
 CPU 10–15 FPS mục tiêu; F1 >=0.85 mục tiêu; latency xử lý <500ms không gồm ngưỡng xác nhận. Local-only, dễ dùng, module hóa, xử lý lỗi, tương thích Intel, không API trả phí. Không cam kết hiệu năng trước benchmark.
 ## Business rules
-B01/B02 2s, B03 3s, B04 1.5s; cooldown 5s. B02 ưu tiên B01; các hành vi khác có thể đồng thời. Một event cho một đợt liên tục, tăng alert_count khi nhắc lại. Mất dữ liệu chuyển UNKNOWN và kết thúc/reset chuỗi xác nhận; không suy diễn từ frame cũ. Dừng giải phóng camera và đóng phiên/event. Ngưỡng thử nghiệm, không phải chuẩn an toàn.
+B01/B02 2s, B03 3s, B04 1.5s; cooldown 5s. B02 ưu tiên B01; các hành vi khác có thể đồng thời. Một event cho một đợt liên tục. Đếm intent nhắc lại trong bộ nhớ phiên. Mất dữ liệu chuyển UNKNOWN và kết thúc/reset chuỗi xác nhận; không suy diễn từ frame cũ. Dừng giải phóng camera và đóng phiên/event. SQLite chỉ lưu event đã xác nhận và đã có END. Lỗi ghi lịch sử không dừng nhận diện hoặc cảnh báo. Ngưỡng thử nghiệm, không phải chuẩn an toàn.
 
 ## Giới hạn vùng quan sát
 

@@ -4,10 +4,11 @@ from threading import Condition, Event, Thread
 from time import monotonic
 
 import cv2
-
-from yolo_onnx import Array
+from numpy import generic
+from numpy.typing import NDArray
 
 BACKENDS = {"avfoundation": cv2.CAP_AVFOUNDATION, "auto": cv2.CAP_ANY}
+Array = NDArray[generic]
 
 
 @dataclass(frozen=True)

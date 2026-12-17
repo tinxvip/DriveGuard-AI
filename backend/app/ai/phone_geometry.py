@@ -1,5 +1,5 @@
 """Frame-space evidence for a hand holding a detected phone."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -83,3 +83,30 @@ def grip_for_phone(phone: PhoneDetection, hand: Array, face_width: float) -> Gri
     supported = bool(opposed.any())
     return Grip(supported, distance, palm_distance,
                 "opposing_fingers" if supported else "no_opposing_distal_points", overlaps)
+
+def trial_grip_for_phone(phone: PhoneDetection, hand: Array, face_width: float) -> Grip:
+    baseline = grip_for_phone(phone, hand, face_width)
+    if baseline.intersects is not True or baseline.supported is True:
+        return baseline
+
+    low, high = np.asarray(box_values(phone.box)).reshape(2, 2)
+    inset = (high - low) * 0.12
+    inner_low, inner_high = low + inset, high - inset
+    margin = min(float((high - low).min()) * 0.2, face_width * 0.04)
+    supported = observed = 0
+    for chain in ((6, 7, 8), (10, 11, 12), (14, 15, 16), (18, 19, 20)):
+        points = hand[list(chain)]
+        finite = np.isfinite(points).all(axis=1)
+        # Count each finger once. A segment must link a near-boundary point to a
+        # point inside the inset region, so overlap or touching an edge is insufficient.
+        near = np.zeros(3, dtype=bool)
+        near[finite] = distances_to_box(points[finite], phone.box) <= margin
+        inner = finite & ((points > inner_low) & (points < inner_high)).all(axis=1)
+        observed += bool((finite[:-1] & finite[1:]).any())
+        supported += bool(((near[:-1] & ~inner[:-1] & inner[1:]) |
+                           (inner[:-1] & near[1:] & ~inner[1:])).any())
+    if supported >= 2:
+        return replace(baseline, supported=True, reason="two_finger_chain_contacts")
+    if observed < 2:
+        return replace(baseline, supported=None, reason="finger_chains_unavailable")
+    return baseline

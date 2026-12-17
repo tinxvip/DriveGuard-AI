@@ -16,3 +16,7 @@ backend/app/ai nhận frame từ thành phần gọi. config chứa mặc địn
 ## AI Core TASK 005
 
 AIPipeline chạy đồng bộ với một caller. Caller cấp FrameInput, sở hữu camera và gọi interrupt khi nguồn gián đoạn. process trả FrameResult công khai. last_debug phục vụ công cụ cục bộ và có dữ liệu nội bộ. reset và interrupt giải phóng detector cũ, bỏ cache và calibration. Đổi kích thước frame tự mở phiên logic mới. Nếu nguồn thay đổi mà kích thước giữ nguyên, caller phải reset rõ ràng. Detector mới chỉ được load khi khởi tạo hoặc khi bắt đầu xử lý phiên tiếp theo. [Vòng đời và hợp đồng](M03_PIPELINE_REPORT.md)
+
+## Promotion AI Core — TASK 007
+
+AIPipeline công bố luật B01/B02 của TASK 006.4 mặc định. Khi YOLO cập nhật observation, pipeline lưu hình học mặt của frame nguồn để so cùng bbox và bên tai ở frame đánh giá. Cache bị xóa khi reset hoặc interrupt. Các detector vẫn theo lịch hiện có. Chế độ legacy chọn Candidate A gốc. Chế độ đối chiếu chạy hai bộ luật trên cùng observation và đưa kết quả phụ vào debug. Caller của Warning Engine dùng FrameResult chính thức với B01–B04, reason, thời gian monotonic và evidence.

@@ -112,7 +112,8 @@ class ComparisonTest(unittest.TestCase):
         self.phone = Fake((phone_at(130, 140, 160, 170),))
         self.face = Fake((face(),))
         self.hand = Fake((HandLandmarks(crossing_hand(), None, None),))
-        self.core = AIPipeline(clock=lambda: self.now, factory=lambda _: Detectors(self.phone, self.face, self.hand))
+        self.core = AIPipeline(clock=lambda: self.now, legacy_phone_rules=True,
+                               factory=lambda _: Detectors(self.phone, self.face, self.hand))
         self.addCleanup(self.core.close)
 
     def frame(self, sequence, now):

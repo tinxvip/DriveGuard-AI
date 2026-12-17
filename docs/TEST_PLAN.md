@@ -69,7 +69,7 @@ Dùng unittest với session/task giả để kiểm tra frame, schema, thời g
 
 ## Kiểm thử TASK 005
 
-Từ gốc repo, chạy `.venv/bin/python -B -m unittest discover -s backend/tests -v`. Đối chiếu VIDEO gọi `.venv/bin/python -B -m backend.tests.smoke_ai_pipeline` trong desktop macOS để MediaPipe có OpenGL. Script dùng ảnh công khai, mẫu trống và clock đồng nhất. Harness webcam mới dùng lệnh ở SETUP. Lượt smoke 15 giây chỉ kiểm tra đường chạy. TC01–TC14 và benchmark tích hợp 3 × 60 giây dành cho TASK 006. [Kết quả TASK 005](M03_PIPELINE_REPORT.md)
+Từ gốc repo, chạy `.venv/bin/python -B -m unittest discover -s backend/tests -v`. Đối chiếu VIDEO legacy với M02 gọi `.venv/bin/python -B -m backend.tests.smoke_ai_pipeline --legacy-phone-rules` trong desktop macOS để MediaPipe có OpenGL. Script dùng ảnh công khai, mẫu trống và clock đồng nhất. Harness webcam mới dùng lệnh ở SETUP. Lượt smoke 15 giây chỉ kiểm tra đường chạy. TC01–TC14 và benchmark tích hợp 3 × 60 giây dành cho TASK 006. [Kết quả TASK 005](M03_PIPELINE_REPORT.md)
 
 ## Manual verification M03 — TASK 006
 
@@ -98,20 +98,11 @@ Ghi neutral yaw/pitch sau C, pitch cúi nhẹ/cúi rõ/ngẩng, EAR mở/nhắm,
 
 TC01–TC02 trong bảng M03 vẫn chạy dưới dạng negative regression. Hai ca này ra khỏi danh sách nghiệm thu bắt buộc. Giữ nguyên toàn bộ kết quả lịch sử. Kiểm tra trong vùng khuôn mặt và tay quan sát được của tài xế. [Project Scope](PROJECT_SCOPE.md)
 
-```sh
-export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
-mkdir -p .m03-runtime/acceptance
-.venv/bin/python -B experiments/m03/debug_harness.py --debug --diagnose-b01 \
-  | tee .m03-runtime/acceptance/b01-diagnostic.log
-```
-
-Nhấn R khi đã sẵn sàng bắt đầu từng ca. R in summary ca trước và bắt đầu trial mới. Q in summary cuối. Ghi tên ca theo trial ID, giữ khoảng cách/ánh sáng, thời lượng quan sát tương đương và đổi từng yếu tố một. Thử phone thẳng, hơi nghiêng, nghiêng nhiều, nhìn cạnh, tay trái/phải và ngón cái che một phần. Thử tay không có phone, phone không được cầm, phone trên bàn ở xa/sát tay và B02 hai tai. Kiểm tra B03/B04, che mặt và dữ liệu hết hạn.
-
-So sánh longest_yes_seconds, transitions và số mẫu YES/NO/UNKNOWN theo trial. Longest YES là khoảng thời gian giữa mẫu YES đầu và cuối của chuỗi quan sát, không ngoại suy qua khoảng trống >250 ms. Dùng reason và validity quanh lần đổi để phân biệt nguồn detector, TTL, grip hoặc B02 priority. Console ghi số liệu, không ghi ảnh/video.
+Các log TASK 006.1 dùng cách điều khiển lịch sử. Với lượt mới, dùng [quy trình TASK 006.3](#manual-regression-cuối-m03--task-0063).
 
 ## A/B B01 — TASK 006.2
 
-A là kết quả chính thức trong preview. B chỉ được tính khi bật `--compare-b01` và đang ghi trial. Cả hai dùng cùng observation đã qua kiểm tra freshness, cùng timestamp và ưu tiên B02. Candidate chạy sau AI Core, không gọi lại detector.
+Trong `--compare-b01`, harness chọn Candidate A legacy cho preview để tái lập TASK 006.2. Candidate B chỉ được tính trong trial này. Cả hai dùng cùng observation đã qua kiểm tra freshness, cùng timestamp và ưu tiên B02. Candidate chạy sau AI Core, không gọi lại detector.
 
 Trong Terminal macOS tại desktop, chạy:
 
@@ -140,3 +131,130 @@ Giữ khoảng cách, góc camera và ánh sáng ổn định. Tập trung cửa
 4. Với ca dương, đối chiếu `longest_yes_seconds` với mục tiêu 2 giây và xem `yes_losses` (YES → NO/UNKNOWN). Khoảng trống giữa hai lần đánh giá lớn hơn 250 ms ngắt chuỗi YES. Với ca âm, kiểm tra mọi YES, đặc biệt chuỗi đạt 2 giây. Các bất đồng có reason và sequence để đối chiếu. TC01–TC02 vẫn là negative regression ngoài bộ ca nghiệm thu bắt buộc.
 
 Log chỉ chứa nhãn và số liệu. `candidate_overhead_ms` đo thời gian đánh giá B và tạo chi tiết số liệu, gồm frame dùng lại kết quả của gate. `geometry_frames` đếm frame thực sự có cặp phone–hand được đánh giá. Phép đo này không gồm JSON, ghi log, preview hoặc inference. Manual verification chờ kết quả có nhãn.
+
+## Manual regression cuối M03 — TASK 006.3
+
+Trong lượt lịch sử TASK 006.3, Candidate A là B01 chính thức. Candidate B và Mini Pilot V1 đều NOT ADOPTED. Chỉ mô phỏng tại bàn, dùng Terminal macOS trên desktop. B02 trong log là raw signal theo frame. Warning Engine chưa tham gia.
+
+Chuẩn bị thư mục log và mã lượt chạy. Các lệnh dùng chung phiên Terminal.
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+log_dir=.m03-runtime/acceptance
+mkdir -p "$log_dir"
+run_id="$(date +%Y%m%d-%H%M%S)-$$"
+set -o pipefail
+```
+
+### A và B — Diagnostic có nhãn
+
+Chạy A trước, thoát bằng Q rồi chạy B.
+
+```sh
+.venv/bin/python -B experiments/m03/debug_harness.py --debug --diagnose-b01 --diagnostic-group a \
+  2>&1 | tee "$log_dir/m03-final-a-$run_id.log"
+.venv/bin/python -B experiments/m03/debug_harness.py --debug --diagnose-b01 --diagnostic-group b \
+  2>&1 | tee "$log_dir/m03-final-b-$run_id.log"
+```
+
+Theo nhãn `b01_ready`, chuẩn bị tư thế, nhấn **R** để bắt đầu, giữ khoảng 10 giây, rồi nhấn **R** để kết thúc trước khi đổi tư thế. Thống kê bắt đầu ở lần chạy YOLO đầu tiên có capture sau lúc nhấn R, loại cache từ giai đoạn chuẩn bị. Sau `b01_complete`, nhấn **Q**. Q giữa ca ghi summary với `ended_by: quit`. Lỗi nguồn ghi `source_interrupted`. Dùng thêm `--legacy-phone-rules` nếu cần tái lập luật A của lượt lịch sử.
+
+| Ca | Tư thế | Kỳ vọng raw |
+| --- | --- | --- |
+| A1 | Tay trong khung, không phone | B02 NO |
+| A2 | Tay lên tai trái, không phone | B02 NO |
+| A3 | Tay lên tai phải, không phone | B02 NO |
+| A4 | Đặt phone xuống, bắt đầu trial rồi đưa tay lên tai | B02 NO |
+| A5 | Gọi phone thật ở tai trái | B02 YES |
+| A6 | Gọi phone thật ở tai phải | B02 YES |
+| B1 | Cầm phone thẳng | B01 YES |
+| B2 | Cầm phone hơi nghiêng | B01 YES |
+| B3 | Cầm phone nằm ngang hoặc nhìn cạnh | B01 YES |
+| B4 | Cầm phone, che một phần ngón | B01 YES |
+| B5 | Phone trên bàn, tay ở xa | B01 NO |
+| B6 | Phone trên bàn, tay gần nhưng không cầm | B01 NO |
+
+Mỗi `b01_sample` chứa raw B01/B02, reason, priority và bbox/score đã qua lọc. `yolo.source_sequence` và `source_captured_monotonic` lấy từ metadata observation thật. `fresh_inference` là lượt gọi detector được pipeline ghi nhận, kể cả khi trả failed/invalid. `cached` dùng lại nguồn, kể cả nguồn đã stale. `valid_empty` là kết quả hợp lệ không có bbox. Bbox lịch sử của nguồn stale có thể xuất hiện trong `source_filtered_boxes`, trong khi `phone_count` là null vì AI Core không sử dụng nguồn đó. `eligible_near_ear_at_source` ghi tư cách ứng viên gần tai ở nguồn YOLO, còn `current_ear_distance_face_widths` dùng mặt hiện tại nếu nguồn còn hợp lệ.
+
+Khi A1–A4 có raw B02 YES, rà từng nguồn YOLO theo cặp sequence/timestamp, bbox, score, tuổi và khoảng cách tai. `b02_priority_count` đếm lượt đánh giá, `unique_b02_priority_yolo_sources` đếm nguồn riêng biệt. Với A5–A6 kiểm tra B02 YES và B01 suppression. Với B1–B4 giữ mục tiêu YES liên tục **ít nhất 2 giây**. B5–B6 là negative regression. Giữ UNKNOWN riêng. Chuỗi YES ngắt khi gặp NO, UNKNOWN hoặc khoảng trống lớn hơn 250 ms. `yes_losses` đếm YES → NO/UNKNOWN. Log chỉ chứa số liệu và không có điểm trước filtering.
+
+### C — B03 và B04
+
+```sh
+.venv/bin/python -B experiments/m03/debug_harness.py --debug \
+  2>&1 | tee "$log_dir/m03-final-c-$run_id.log"
+```
+
+Nhìn thẳng và nhấn **C**, ghi relative yaw/pitch trung tính. Quay đầu trái/phải, cúi và ngẩng. Ghi relative pose và B03 theo các ngưỡng hiện có. Mở mắt bình thường rồi nhắm kéo dài, ghi EAR hai bên và B04. Che mặt hoặc rời khung để kiểm tra UNKNOWN khi mất evidence. Ghi kết quả quan sát từ panel vào ghi chú thủ công. Log mặc định không chép lại panel. Nhấn **Q** trước khi chạy D.
+
+### D — Camera, hiệu năng và smoke
+
+Dùng ba lượt benchmark hiện có, warm-up 15 giây rồi đo 60 giây. Mỗi lượt mở và giải phóng camera riêng. Ghi độ phân giải, startup/recovery, preview FPS, processing latency và trạng thái hoàn tất. Kiểm tra mở lại camera được sau Q. Nếu Q trước khi hết thời lượng, chạy lại lượt đó.
+
+```sh
+for run in 1 2 3; do
+  .venv/bin/python -B experiments/m03/debug_harness.py --warmup 15 --seconds 60 \
+    2>&1 | tee "$log_dir/m03-final-d-$run_id-$run.log" || break
+done
+
+.venv/bin/python -B -m backend.tests.smoke_ai_pipeline --legacy-phone-rules \
+  2>&1 | tee "$log_dir/m03-final-smoke-$run_id.log"
+```
+
+Áp dụng tiêu chí M03 hiện có. Gửi log và ghi chú tư thế B03/B04 cho Reviewer trước khi quyết định nghiệm thu.
+
+## Manual B01/B02 — TASK 006.4
+
+Trong lượt thử TASK 006.4 lịch sử, panel hiển thị Candidate A. Sau promotion TASK 007, panel mặc định hiển thị TASK 006.4. Cờ `--compare-phone-rules` tiếp tục tính cả hai trên cùng phone, face và hand đã kiểm tra freshness. Dùng thêm `--legacy-phone-rules` để tái lập panel Candidate A. Chế độ này khác A/B TASK 006.2.
+
+```sh
+cd /Users/macintoshihd/Developer/DriveGuard-AI
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+log_dir=.m03-runtime/acceptance
+mkdir -p "$log_dir"
+run_id="$(date +%Y%m%d-%H%M%S)-$$"
+set -o pipefail
+.venv/bin/python -B experiments/m03/debug_harness.py --debug --diagnose-b01 \
+  --diagnostic-group phone --compare-phone-rules 2>&1 | tee "$log_dir/m03-0064-$run_id.log"
+```
+
+Thử tại bàn. Theo nhãn `b01_ready`, chuẩn bị tư thế, nhấn **R**, giữ khoảng 10 giây rồi nhấn **R** trước khi đổi ca. Nhấn **Q** sau ca cuối. Thống kê bắt đầu từ lượt YOLO đầu tiên sau khi bắt đầu trial. Sau đó giữ mọi lượt gồm `VALID` empty và `UNKNOWN`. Cả NO, UNKNOWN và khoảng trống quá 250 ms đều ngắt chuỗi YES. Thứ tự trial:
+
+| Ca | Tư thế | Kỳ vọng |
+| --- | --- | --- |
+| 1–4 | Phone thẳng, hơi nghiêng, nằm ngang, che một phần ngón | B01 YES |
+| 5–6 | Phone trước ngực, trước mặt | B01 YES, B02 NO |
+| 7–8 | Phone gần má trái, gần má phải, không áp tai | B01 YES, B02 NO |
+| 9–10 | Áp phone tai trái, tai phải | B02 YES, B01 bị ưu tiên |
+| 11 | Tay gần tai không có phone | B02 NO |
+| 12 | Tay gần phone nhưng không cầm | B01 NO |
+
+Khi bật đối chiếu, đọc `b01` và `b02` cho legacy A, `trial_rules.b01` và `trial_rules.b02` cho TASK 006.4. Log mới ghi rõ `phone_rule_sets` cho cả output công bố và từng nhóm trường. Nhánh bổ sung ghi `two_finger_chain_contacts` khi hai chuỗi ngón khác nhau có đoạn nối từ vùng gần bbox vào vùng trong. Vùng trong co 12% theo mỗi chiều. Khoảng cách vùng gần giữ margin gốc. Nếu thiếu đoạn quan sát được trên ít nhất hai chuỗi, reason là `finger_chains_unavailable` và pair được xem là chưa đủ bằng chứng.
+
+B02 thử nghiệm giữ bán kính gần tai 0,28 bề rộng mặt. Tâm bbox phải lệch về phía tai hơn một phần tư bề rộng mặt tính từ trung điểm hai landmark bên mặt. Bbox phải giao dải tai dọc theo trục vuông góc với hai landmark, với nửa dải bằng một nửa bán kính gần tai. Các tỷ lệ này là điểm khởi đầu cần kiểm chứng manual. Reason xác nhận là `phone_same_lateral_ear_both_frames`. Reason từ chối là `phone_outside_lateral_ear_zone` hoặc `phone_lateral_ear_source_mismatch`. Góc quay, che khuất và phối cảnh có thể làm phone gần má và phone áp tai có hình chiếu tương tự.
+
+Chọn phương án sau khi đối chiếu B01 YES liên tục ít nhất 2 giây, raw B02 sai ở trước mặt/gần má, B02 YES ở hai tai, các ca âm và hồi quy B03/B04/UNKNOWN theo Group C. Ghi riêng ca không đạt. Dùng Group D cho benchmark và chạy thêm lượt có đối chiếu:
+
+```sh
+.venv/bin/python -B experiments/m03/debug_harness.py --warmup 15 --seconds 60 \
+  --compare-phone-rules 2>&1 | tee "$log_dir/m03-0064-benchmark-$run_id.log"
+```
+
+Benchmark này đo capture đến lúc hoàn tất cả hai bộ luật. Đối chiếu preview tối thiểu 10 FPS, mục tiêu 15 FPS và processing p95 dưới 500 ms. Reviewer đã duyệt kết quả manual trong TASK 007 và chọn TASK 006.4 làm luật chính thức. [Hồ sơ nghiệm thu và các ca chưa đạt](M03_ACCEPTANCE_REPORT.md#task-007--promotion-b01b02-và-bằng-chứng-closeout)
+
+### Tiếp tục hoặc rà lại một ca TASK 006.4
+
+Thêm `--start-trial 5` để tiếp tục TC05–TC12, hoặc `--only-trial 5` để chạy riêng TC05. Mỗi lượt dùng tên log mới. Panel hiện ID gốc, tư thế và trạng thái **READY**, **WAITING FOR YOLO**, hoặc **RECORDING** với thời gian tính từ mẫu đầu tiên. Nhấn rồi thả **R** để chuyển trạng thái. Các sự kiện R lặp trong khoảng 0,65 giây được bỏ qua. **Q** in `b01_session_end` kể cả khi đang READY. Summary ghi số ca dự kiến, ID ca hoàn thành và lý do thoát. Một ca hoàn thành cần kết thúc bằng R và có ít nhất một lượt đánh giá. Với ca không có lượt đánh giá, dùng `--only-trial` để chạy lại.
+
+## TASK 007 — Smoke sau promotion
+
+Chạy hai đường riêng từ gốc repo trong Terminal macOS có OpenGL:
+
+```sh
+export MPLCONFIGDIR="$PWD/.m03-runtime/main-matplotlib"
+.venv/bin/python -B -m backend.tests.smoke_ai_pipeline --legacy-phone-rules
+.venv/bin/python -B -m backend.tests.smoke_ai_pipeline
+```
+
+Legacy đối chiếu đủ 60 tín hiệu B01–B04 với M02. Smoke mặc định dùng cùng 15 frame, kiểm tra B03/B04, lịch detector, UNKNOWN, valid empty, B02 priority và evidence đã thực thi gate TASK 006.4. Kết quả B01/B02 ở những nhánh thay đổi được kiểm tra theo hợp đồng và reason chính thức mới. Xem [bằng chứng nghiệm thu](M03_ACCEPTANCE_REPORT.md#task-007--promotion-b01b02-và-bằng-chứng-closeout).

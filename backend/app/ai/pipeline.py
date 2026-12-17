@@ -44,14 +44,21 @@ class DebugResult:
     calibrated: bool = False
     phone_metrics: PhoneMetrics = PhoneMetrics()
     ran: tuple[str, ...] = ()
+    trial_phone_rules: tuple[BehaviorResult, BehaviorResult] | None = None
+    legacy_phone_rules: tuple[BehaviorResult, BehaviorResult] | None = None
+    public_phone_rule_set: str = "task_006_4"
 
 
 class AIPipeline:
     """One caller. Reset or interrupt on source changes and before reusing sequence IDs."""
 
     def __init__(self, config: AIConfig = AIConfig(), *, clock: Callable[[], float] = monotonic,
-                 factory: Callable[[ExitStack], Detectors] | None = None) -> None:
+                 factory: Callable[[ExitStack], Detectors] | None = None,
+                 compare_phone_rules: bool = False, legacy_phone_rules: bool = False) -> None:
         self.config = config
+        self.compare_phone_rules = compare_phone_rules
+        self.legacy_phone_rules = legacy_phone_rules
+        self.public_phone_rule_set = "legacy_a" if legacy_phone_rules else "task_006_4"
         self.clock = clock
         self.factory = factory or self._native_detectors
         self.calibration = HeadCalibration()
@@ -82,6 +89,7 @@ class AIPipeline:
         self.hands: Observation[tuple[HandLandmarks, ...]] | None = None
         self.face_geometry: FaceGeometry | None = None
         self.candidates: tuple[PhoneDetection, ...] | None = None
+        self.phone_source_face: FaceGeometry | None = None
         self.last_debug: DebugResult | None = None
 
     def reset(self) -> None:
@@ -105,7 +113,8 @@ class AIPipeline:
             BehaviorResult(behavior, Signal.UNKNOWN, reason, evaluated_monotonic=now)
             for behavior in Behavior
         ))
-        self.last_debug = DebugResult(public, calibrated=self.calibration.calibrated)
+        self.last_debug = DebugResult(public, calibrated=self.calibration.calibrated,
+                                      public_phone_rule_set=self.public_phone_rule_set)
         return public
 
     def interrupt(self) -> FrameResult:
@@ -158,6 +167,8 @@ class AIPipeline:
         if "phone" in ran:
             phones = self.phones.value if self.phones and self.phones.validity is Validity.VALID else None
             self.candidates = ear_candidates(phones, self.face_geometry, cfg)
+            if not self.legacy_phone_rules or self.compare_phone_rules:
+                self.phone_source_face = self.face_geometry
         if self.processed % cfg.hand_stride == 0:
             self.hands = self._detect(detectors.hand, frame)
             ran.append("hand")
@@ -172,16 +183,30 @@ class AIPipeline:
         geometry = self.face_geometry if faces else None
         rotation = geometry.rotation if geometry else None
         relative = self.calibration.relative(rotation)
-        usage, call, metrics = phone_rules(phones, geometry, hands, self.candidates, cfg, resolution)
+        usage, call, metrics = phone_rules(
+            phones, geometry, hands, self.candidates, cfg, resolution,
+            trial_rules=not self.legacy_phone_rules, source_face=self.phone_source_face,
+        )
         rules = (usage, call, looking_away(relative, self.calibration.calibrated, cfg), eye_closure(geometry, cfg))
         evidence = ((phone_ev, face_ev, hand_ev), (phone_ev, face_ev), (face_ev,), (face_ev,))
         public = FrameResult(frame.sequence, now, tuple(
             replace(rule, evaluated_monotonic=now, evidence=signals)
             for rule, signals in zip(rules, evidence)
         ), frame.captured_monotonic)
+        trial = legacy = None
+        if self.compare_phone_rules:
+            other_usage, other_call, _ = phone_rules(
+                phones, geometry, hands, self.candidates, cfg, resolution,
+                trial_rules=self.legacy_phone_rules, source_face=self.phone_source_face,
+            )
+            other = (replace(other_usage, evaluated_monotonic=now, evidence=evidence[0]),
+                     replace(other_call, evaluated_monotonic=now, evidence=evidence[1]))
+            active = (public.behaviors[0], public.behaviors[1])
+            legacy, trial = (active, other) if self.legacy_phone_rules else (other, active)
         raw = angles(rotation) if rotation is not None else None
         self.last_debug = DebugResult(public, phones, faces, hands, geometry, raw, relative,
-                                      self.calibration.calibrated, metrics, tuple(ran))
+                                      self.calibration.calibrated, metrics, tuple(ran), trial, legacy,
+                                      self.public_phone_rule_set)
         return public
 
     def calibrate(self) -> bool:

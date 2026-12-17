@@ -24,7 +24,8 @@ def pose_text(pose: HeadPose | None) -> str:
     return "n/a" if pose is None else f"Y {pose.yaw:.2f} P {pose.pitch:.2f} R {pose.roll:.2f}"
 
 
-def preview(frame: np.ndarray, result: DebugResult, debug: bool, rate: str, latency: float) -> np.ndarray:
+def preview(frame: np.ndarray, result: DebugResult, debug: bool, rate: str, latency: float,
+            trial_status: tuple[str, ...] = ()) -> np.ndarray:
     height, width = frame.shape[:2]
     if debug:
         for phone in result.phones or ():
@@ -40,6 +41,7 @@ def preview(frame: np.ndarray, result: DebugResult, debug: bool, rate: str, late
     panel = [
         f"Camera {width}x{height} | {latency:.1f} ms",
         *rate.split("|"),
+        *trial_status,
         "C calibrate  D debug  Q quit",
     ]
     for behavior in result.public.behaviors:
@@ -74,8 +76,8 @@ def preview(frame: np.ndarray, result: DebugResult, debug: bool, rate: str, late
 class MeasuredPipeline(AIPipeline):
     """Time adapter calls during a benchmark without changing their results."""
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, *, compare_phone_rules: bool = False, legacy_phone_rules: bool = False) -> None:
+        super().__init__(compare_phone_rules=compare_phone_rules, legacy_phone_rules=legacy_phone_rules)
         self.detector_ms: list[float] = []
 
     def _detect(self, detector, frame):
@@ -88,7 +90,7 @@ class MeasuredPipeline(AIPipeline):
 def controls(key: int, core: AIPipeline, debug: bool) -> tuple[bool, bool]:
     if key == ord("c"):
         print("Calibration:", "OK" if core.calibrate() else "UNKNOWN", flush=True)
-    return (not debug if key == ord("d") else debug), key in (ord("q"), 27)
+    return (not debug if key == ord("d") else debug), key in (ord("q"), ord("Q"), 27)
 
 
 def percentiles(samples: list[float]) -> dict[str, float] | None:
@@ -106,20 +108,45 @@ def main() -> int:
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--warmup", type=float, default=0, help="exclude initial seconds from timed measurements")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--diagnose-b01", action="store_true", help="emit local B01 diagnostics; R starts a new trial")
+    modes.add_argument("--diagnose-b01", action="store_true", help="emit local B01/B02 diagnostics; R starts/ends a labeled trial")
     modes.add_argument("--compare-b01", action="store_true", help="compare B01 for six labeled trials; R starts/ends a trial")
+    parser.add_argument("--diagnostic-group", choices=("a", "b", "phone"),
+                        help="A investigates B02, B checks B01, phone runs the TASK 006.4 cases")
+    parser.add_argument("--compare-phone-rules", action="store_true",
+                        help="compare legacy A and TASK 006.4 on the same observations")
+    parser.add_argument("--legacy-phone-rules", action="store_true",
+                        help="publish legacy A B01/B02 instead of the TASK 006.4 rules")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--start-trial", type=int, help="start at this original diagnostic trial ID")
+    selection.add_argument("--only-trial", type=int, help="run only this original diagnostic trial ID")
     args = parser.parse_args()
+    if (args.start_trial is not None or args.only_trial is not None) and not args.diagnose_b01:
+        parser.error("trial selection requires --diagnose-b01")
+    try:
+        diagnostics = (B01Diagnostics(.25, args.diagnostic_group or "a",
+                                      start_trial=1 if args.start_trial is None else args.start_trial,
+                                      only_trial=args.only_trial)
+                       if args.diagnose_b01 else None)
+    except ValueError as error:
+        parser.error(str(error))
     if any(not np.isfinite(value) or value < 0 for value in (args.seconds, args.warmup)):
         parser.error("durations must be finite and nonnegative")
     if args.compare_b01 and (args.seconds or args.warmup):
         parser.error("--compare-b01 uses manual trial durations")
+    if args.diagnostic_group and not args.diagnose_b01:
+        parser.error("--diagnostic-group requires --diagnose-b01")
+    if args.compare_phone_rules and not (args.diagnose_b01 or args.seconds):
+        parser.error("--compare-phone-rules requires --diagnose-b01 or --seconds")
     cv2.setNumThreads(1)
     with ExitStack() as stack:
-        core = stack.enter_context(MeasuredPipeline() if args.seconds else AIPipeline())
+        pipeline = MeasuredPipeline if args.seconds else AIPipeline
+        core = stack.enter_context(pipeline(compare_phone_rules=args.compare_phone_rules,
+                                            legacy_phone_rules=args.legacy_phone_rules or args.compare_b01))
         max_gap = min(core.config.phone_ttl, core.config.face_ttl, core.config.hand_ttl)
-        diagnostics = B01Diagnostics(max_gap) if args.diagnose_b01 else None
         if diagnostics is not None:
-            stack.callback(diagnostics.finish)
+            diagnostics.max_gap = max_gap
+            diagnostics.ready()
+            stack.callback(lambda: diagnostics.close(monotonic(), "session_closed"))
         camera_start = monotonic()
         camera = stack.enter_context(Camera(args.camera))
         cv2.namedWindow("DriveGuard M03", cv2.WINDOW_NORMAL)
@@ -149,7 +176,8 @@ def main() -> int:
             except RuntimeError as error:
                 invalid = core.interrupt()
                 if diagnostics is not None and core.last_debug is not None:
-                    diagnostics.observe(core.last_debug, (640, 480))
+                    diagnostics.observe(core.last_debug, (640, 480), core.phones, core.candidates)
+                    diagnostics.close(monotonic(), "source_interrupted")
                 if comparison is not None and core.last_debug is not None:
                     comparison.observe(core.last_debug, (640, 480))
                     comparison.finish(monotonic(), "source_interrupted")
@@ -175,26 +203,32 @@ def main() -> int:
             if isinstance(core, MeasuredPipeline):
                 core.detector_ms.clear()
             core.process(FrameInput(sequence, frame.captured, frame.pixels))
+            process_end = monotonic()
             debug_result = core.last_debug
             assert debug_result is not None
             if diagnostics is not None:
-                diagnostics.observe(debug_result, tuple(frame.pixels.shape[1::-1]))
+                diagnostics.observe(debug_result, tuple(frame.pixels.shape[1::-1]),
+                                    core.phones, core.candidates)
             if comparison is not None:
                 comparison.observe(debug_result, tuple(frame.pixels.shape[1::-1]))
             elapsed = max(monotonic() - started, .001)
-            latency = (debug_result.public.evaluated_monotonic - frame.captured) * 1000
+            evaluated = process_end if args.compare_phone_rules else debug_result.public.evaluated_monotonic
+            latency = (evaluated - frame.captured) * 1000
             preview_count += 1
             counts.update(debug_result.ran)
             rate = f"Preview {preview_count / elapsed:.1f} FPS|" + " ".join(
                 f"{name} {counts[name] / elapsed:.1f}" for name in ("phone", "face", "hand"))
             cv2.imshow("DriveGuard M03", preview(frame.pixels.copy() if debug else frame.pixels,
-                       debug_result, debug, rate, latency))
+                       debug_result, debug, rate, latency,
+                       diagnostics.overlay(monotonic()) if diagnostics else ()))
             key = cv2.waitKey(1) & 0xff
-            if diagnostics is not None and key == ord("r"):
-                diagnostics.next_trial()
-            if comparison is not None and key == ord("r"):
+            if diagnostics is not None and key in (ord("r"), ord("R")):
+                diagnostics.press_r(monotonic())
+            if comparison is not None and key in (ord("r"), ord("R")):
                 comparison.toggle(monotonic())
             debug, quit_requested = controls(key, core, debug)
+            if diagnostics is not None and quit_requested:
+                diagnostics.close(monotonic(), "quit")
             if comparison is not None and quit_requested:
                 comparison.finish(monotonic(), "quit")
             ended = monotonic()
@@ -212,6 +246,8 @@ def main() -> int:
                         ages[item.detector].append(item.age_ms)
                 completed = ended - measured_start >= args.seconds
             if quit_requested or completed:
+                if diagnostics is not None and completed:
+                    diagnostics.close(ended, "timed_end")
                 break
         if args.seconds:
             if not times or measured_start is None or measured_cpu is None:
@@ -221,6 +257,8 @@ def main() -> int:
             print(json.dumps({"resolution": sorted(resolutions), "seconds": elapsed,
                               "warmup_seconds": measured_start - started,
                               "debug_requested": args.debug, "completed": completed,
+                              "compare_phone_rules": args.compare_phone_rules,
+                              "public_phone_rule_set": core.public_phone_rule_set,
                               "camera_capture_fps_estimate": (len(times) + skipped) / elapsed,
                               "processing_fps": len(times) / elapsed, "preview_fps": len(times) / elapsed,
                               "inference_fps": {name: measured_counts[name] / elapsed for name in windows},

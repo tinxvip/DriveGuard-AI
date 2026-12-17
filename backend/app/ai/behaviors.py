@@ -6,7 +6,7 @@ import numpy as np
 
 from .config import AIConfig
 from .face_geometry import FaceGeometry
-from .phone_geometry import distances_to_box, grip_for_phone, valid_box, visible_hand_points
+from .phone_geometry import box_values, distances_to_box, grip_for_phone, trial_grip_for_phone, valid_box, visible_hand_points
 from .types import Behavior, BehaviorMetrics, BehaviorResult, HandLandmarks, HeadPose, PhoneDetection, Signal
 
 
@@ -34,10 +34,32 @@ def ear_candidates(phones: tuple[PhoneDetection, ...] | None, face: FaceGeometry
                  and distance < config.ear_region_radius)
 
 
+def lateral_ear_sides(phone: PhoneDetection, face: FaceGeometry, radius: float) -> set[int]:
+    """Ear indices in the same face-landmark order on source and evaluation frames."""
+    if (face.ears is None or face.width is None or face.ears.shape != (2, 2)
+            or ear_distance((phone,), face) is None):
+        return set()
+    ears = face.ears
+    center = ears.mean(axis=0)
+    horizontal = (ears[1] - ears[0]) / face.width
+    vertical = np.array([-horizontal[1], horizontal[0]])
+    x1, y1, x2, y2 = box_values(phone.box)
+    corners = np.array([[x1, y1], [x1, y2], [x2, y1], [x2, y2]])
+    lateral = float((corners.mean(axis=0) - center) @ horizontal)
+    heights = (corners - center) @ vertical
+    band = face.width * radius / 2
+    if heights.min() >= band or heights.max() <= -band:
+        return set()
+    distances = distances_to_box(ears, phone.box) / face.width
+    return {side for side, sign in enumerate((-1, 1))
+            if distances[side] < radius and sign * lateral > face.width / 4}
+
+
 def phone_rules(
     phones: tuple[PhoneDetection, ...] | None, face: FaceGeometry | None,
     hands: tuple[HandLandmarks, ...] | None, candidates: tuple[PhoneDetection, ...] | None,
     config: AIConfig, resolution: tuple[int, int],
+    *, trial_rules: bool = False, source_face: FaceGeometry | None = None,
 ) -> tuple[BehaviorResult, BehaviorResult, PhoneMetrics]:
     def results(usage: Signal, call: Signal, usage_reason: str, call_reason: str,
                 metrics: PhoneMetrics = PhoneMetrics()) -> tuple[BehaviorResult, BehaviorResult, PhoneMetrics]:
@@ -58,13 +80,14 @@ def phone_rules(
     distance = ear_distance(phones, face)
     if distance is None:
         return unknown("invalid_phone_geometry")
+    grip = trial_grip_for_phone if trial_rules else grip_for_phone
     evidence = []
     for hand in hands or ():
         points = hand.points_px
         if points.shape != (21, 2):
             continue
         points = visible_hand_points(points, resolution)
-        evidence.extend(grip_for_phone(phone, points, face.width) for phone in phones)
+        evidence.extend(grip(phone, points, face.width) for phone in phones)
     metrics = PhoneMetrics(
         min((item.hand_distance for item in evidence if item.hand_distance is not None), default=None),
         min((item.palm_distance for item in evidence if item.palm_distance is not None), default=None),
@@ -74,13 +97,25 @@ def phone_rules(
         call, call_reason = Signal.NO, "phone_away_from_ears"
     elif candidates is None:
         return results(Signal.UNKNOWN, Signal.UNKNOWN, "source_ear_unavailable", "source_ear_unavailable", metrics)
+    elif trial_rules:
+        if source_face is None:
+            return results(Signal.UNKNOWN, Signal.UNKNOWN, "source_ear_unavailable", "source_ear_unavailable", metrics)
+        current_sides = [(phone, lateral_ear_sides(phone, face, config.ear_region_radius)) for phone in phones]
+        if any(sides & lateral_ear_sides(phone, source_face, config.ear_region_radius)
+               for phone, sides in current_sides if sides and phone in candidates):
+            return results(Signal.NO, Signal.YES, "b02_priority", "phone_same_lateral_ear_both_frames", metrics)
+        call = Signal.NO
+        call_reason = ("phone_lateral_ear_source_mismatch" if any(sides for _, sides in current_sides)
+                       else "phone_outside_lateral_ear_zone")
     else:
         candidate_distance = ear_distance(candidates, face)
         if candidate_distance is not None and candidate_distance < config.ear_region_radius:
             return results(Signal.NO, Signal.YES, "b02_priority", "phone_near_ear_both_frames", metrics)
         call, call_reason = Signal.NO, "phone_not_near_source_ear"
     if any(item.supported is True for item in evidence):
-        usage, usage_reason = Signal.YES, "opposing_fingers"
+        usage = Signal.YES
+        usage_reason = ("opposing_fingers" if any(item.reason == "opposing_fingers" for item in evidence)
+                        else "two_finger_chain_contacts")
     elif not evidence or any(item.supported is None for item in evidence):
         usage, usage_reason = Signal.UNKNOWN, "grip_unavailable"
     else:

@@ -33,7 +33,13 @@ Detector nhận BGR uint8 H×W×3, sequence và thời gian capture monotonic t�
 
 ## Raw signals TASK 005
 
-Phone geometry giữ bbox xyxy, khoảng cách chuẩn hóa và hình học ngón đối diện của M02. Khi có nhiều phone, B02 cần cùng một bbox thuộc tập gần tai trên frame YOLO và còn gần tai ở frame đang đánh giá. Nếu bất kỳ bbox thỏa B02, B02 YES ưu tiên trên B01 của frame. Thiếu tai trên frame nguồn trong ca phone đang gần tai khiến hai tín hiệu UNKNOWN. Một kết quả YOLO hợp lệ rỗng thay cache cũ ngay. Khi thiếu mặt, baseline M02 trả UNKNOWN cho hai tín hiệu phone kể cả khi YOLO rỗng. Metadata Tai tại frame YOLO là thuộc tính của bbox và bị loại cùng bbox khi hết TTL.
+### Luật B01/B02 mặc định sau TASK 007
+
+AIPipeline mặc định dùng luật TASK 006.4. B01 xét grip đối diện của Candidate A trước. Khi nhánh đó chưa xác nhận nhưng tay và bbox giao nhau, bằng chứng thay thế cần hai chuỗi ngón khác nhau. Mỗi chuỗi có đoạn nối từ vùng gần bbox vào vùng trong co 12% theo mỗi cạnh. Margin gần bbox giữ công thức nhỏ hơn giữa 20% cạnh ngắn và 4% bề rộng mặt. Điểm cổ tay, gốc ngón giữa và ngón cái có thể vắng ở nhánh thay thế. Thiếu hai chuỗi có đoạn quan sát được dẫn tới UNKNOWN ở cặp đó.
+
+B02 giữ khoảng cách gần tai dưới 0,28 bề rộng mặt. Tâm bbox phải lệch về bên tai hơn một phần tư bề rộng mặt tính từ trung điểm hai landmark bên mặt, và bbox phải giao dải tai vuông góc với trục hai điểm, với nửa dải bằng nửa bán kính gần tai. Cùng bbox từ nguồn YOLO phải thỏa điều kiện ở cùng bên tai tại frame nguồn và frame hiện tại. B02 YES ưu tiên B01. Khi điều kiện vị trí hoặc cùng bên bị từ chối, B01 tiếp tục đánh giá grip. Phone nằm ngang và phone gần má vẫn có giới hạn quan sát 2D.
+
+Candidate A gốc có thể chọn bằng `AIPipeline(legacy_phone_rules=True)`. So sánh debug giữ cả hai kết quả trên cùng observation và nhãn phiên bản luật. Detector, cadence, TTL và hợp đồng FrameResult dùng chung. Valid empty thay cache cũ ngay. Khi thiếu face scale, hai tín hiệu phone vẫn UNKNOWN theo thứ tự kiểm tra hiện có.
 
 EAR dùng bộ điểm và công thức M02 với trung bình hai mắt < 0,20. B03 dùng góc chưa làm tròn và chỉ so yaw/pitch sau hiệu chỉnh. Calibration yêu cầu mặt còn hạn, không ghi đè baseline bằng mẫu lỗi. [Báo cáo triển khai](M03_PIPELINE_REPORT.md)
 

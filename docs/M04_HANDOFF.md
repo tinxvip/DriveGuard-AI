@@ -1,6 +1,10 @@
 # Bàn giao kỹ thuật M04
 
-Đây là đề xuất Warning Engine, chờ nghiệm thu M03 và phê duyệt trước khi triển khai. Nguồn tín hiệu là FrameResult của AI Core với các signal YES, NO, UNKNOWN, reason và metadata freshness.
+M03 đã được nghiệm thu **COMPLETED WITH KNOWN LIMITATIONS**. Hồ sơ này sẵn sàng cho kế hoạch triển khai Warning Engine của M04. Nguồn tín hiệu là FrameResult của AI Core với các signal YES, NO, UNKNOWN, reason và metadata freshness.
+
+## Đầu vào sau promotion TASK 007
+
+AIPipeline mặc định cung cấp grip robustness và điều kiện cùng bbox, cùng bên tai của TASK 006.4. B02 vẫn ưu tiên B01 khi đủ evidence. Consumer dùng raw YES/NO/UNKNOWN và tuyệt đối giữ UNKNOWN gián đoạn chuỗi xác nhận. Diagnostic đối chiếu và kết quả legacy chỉ phục vụ kiểm thử. Các giới hạn phone nằm ngang, nhầm gần má và tín hiệu thoáng ở ca tay gần tai được ghi trong [hồ sơ M03](M03_ACCEPTANCE_REPORT.md). Giữ ngưỡng 2/2/3/1,5 giây và cooldown 5 giây theo hành vi.
 
 ## Interface và hợp đồng
 

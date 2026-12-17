@@ -1,6 +1,6 @@
 # TASK 006 — Nghiệm thu kỹ thuật M03
 
-**M03 — PENDING MANUAL VERIFICATION.** Đã có báo cáo thủ công lần đầu và ghi nhận lần thử lại từ người dùng. B01 còn chập chờn và chờ thu diagnostic theo phạm vi điều chỉnh ở TASK 006.1. Project Reviewer chưa nghiệm thu M03, TASKS.md vẫn để M03 mở.
+**M03 — COMPLETED WITH KNOWN LIMITATIONS.** Project Reviewer đã nghiệm thu tại TASK 007. Các phần TASK 006 và TASK 006.1 bên dưới ghi lại kết quả tại thời điểm kiểm thử. Đây là prototype đồ án, chưa được xác minh trong điều kiện lái xe thực tế.
 
 ## Audit và runtime
 
@@ -80,3 +80,36 @@ Mẫu tổng hợp giữ nguyên landmark và khoảng cách 0, thay chiều r�
 Smoke webcam 640×480 trong 8,01 giây ghi **54 YES, 55 NO, 1 UNKNOWN**, **6 lần đổi tín hiệu** và **chuỗi YES quan sát dài nhất 3,098 giây**. Trong một đoạn, B01 chuyển YES → NO → YES với phone/face/hand đều VALID và có một bbox phone cùng một tay; reason NO lần lượt ghi nhận no_opposing_distal_points và distal_points_outside_margin ở hai lần chuyển. Điều đó xác định grip là tầng từ chối trong các mẫu này, nhưng không có nhãn thao tác theo frame để kết luận đó là từ chối nhầm hoặc quy nguyên nhân của TC06. Đầu lượt cũng có phone_empty và face_scale_unavailable.
 
 Unit test đạt **27/27**. Regression VIDEO với M02 đạt **60/60 tín hiệu trên 15 frame**, gồm B02 ưu tiên và UNKNOWN. Giữ nguyên quyết định grip, B02–B04 và baseline runtime. Smoke bật debug và diagnostic đạt **13,73 FPS**, p95 **110,79 ms**. Đây là phép kiểm tra đường chẩn đoán, không thay ba lượt benchmark chính thức của TASK 006 và không phải so sánh trước/sau có kiểm soát. M03 tiếp tục chờ diagnostic theo kịch bản có nhãn và review kết quả nghiệm thu.
+
+## TASK 007 — Promotion B01/B02 và bằng chứng closeout
+
+**Trạng thái M03: COMPLETED WITH KNOWN LIMITATIONS.** Reviewer đã nghiệm thu closeout và chấp thuận luật mặc định TASK 006.4 cùng các giới hạn bên dưới. Reviewer không yêu cầu lặp lại Group C hoặc 12 ca manual A/B. Candidate A gốc được giữ dưới dạng legacy có thể chọn tường minh. Candidate B của TASK 006.2 và Mini Pilot V1 đều NOT ADOPTED.
+
+### Manual TASK 006.4 trước promotion
+
+Log `m03-0064-final-20261217-181711-20576.log` có 12/12 trial hoàn chỉnh và 1.644 lượt đánh giá. Hai cột dùng cùng observation. Các frame liên tiếp có tương quan, nên đây là số đo trong buổi thử.
+
+| Chỉ số | Candidate A legacy | TASK 006.4 |
+| --- | ---: | ---: |
+| B01 YES trong tám ca dương | 604/1.106 | 850/1.106 |
+| Ca dương B01 có YES liên tục ≥ 2 giây | 6/8 | 7/8 |
+| B02 YES trong các ca B01 | 256 | 71 |
+| Gọi tai trái, lượt B02 YES / chuỗi YES dài nhất | 109 / 8,581 giây | 109 / 8,581 giây |
+| Gọi tai phải, lượt B02 YES / chuỗi YES dài nhất | 111 / 7,309 giây | 111 / 7,309 giây |
+
+Số lượt B02 nhận nhầm trong các ca B01 giảm 72,3%. Group C được Project Owner xác nhận PASS trước đó. Benchmark `m03-0064-final-benchmark-20261217-182706-20576.log` có 640×480, warm-up 15,03 giây, cửa sổ đo 60,04 giây, preview 19,85 FPS, processing p50 45,73 ms và p95 89,25 ms. Đây là lượt có `compare_phone_rules: true` và `completed: true`. Smoke legacy trước promotion ghi 60 tín hiệu trên 15 frame.
+
+### Kiểm chứng sau promotion
+
+- **43/43 unit test đạt**, gồm 42 test hiện có và một test xác nhận default pipeline chạy đúng một bộ luật và công bố kết quả TASK 006.4. Test đối chiếu xác nhận public output giữ nguyên khi bật thêm legacy, cùng số lượt YOLO, các ca cached/stale/empty và reset nguồn.
+- **Legacy smoke đạt 60/60 tín hiệu** trên 15 frame đối chiếu M02. **Smoke mặc định đạt trên cùng 15 frame**, đối chiếu 30 tín hiệu B03/B04, kiểm tra scheduling, UNKNOWN, VALID empty và B02 priority. Ba lượt B02 công bố reason `phone_same_lateral_ear_both_frames`, xác nhận nhánh mới chạy trên fixture thật.
+- Hai lệnh smoke dừng khi tạo OpenGL trong sandbox. Chạy lại ngoài sandbox trên Mac với OpenGL Intel 2.1 đều exit 0. Không chạy lại webcam hoặc Group C trong TASK 007.
+
+### Giới hạn giữ lại khi nghiệm thu
+
+- Phone nằm ngang còn không đạt 2 giây. Chuỗi raw B01 YES dài nhất chỉ 0,144 giây.
+- TC08 phone gần má phải vẫn có raw B02 YES sai liên tục tối đa 4,387 giây.
+- Ca tay gần tai không phone phát sinh ba lượt B01 YES mới, chuỗi dài nhất 0,121 giây.
+- Hình học 2D có thể nhầm phone gần má với phone áp tai. Accuracy/F1 tổng quát và khả năng hoạt động khi lái xe thực tế chưa được xác minh.
+
+Reviewer chấp thuận các giới hạn trên trong quyết định nghiệm thu M03. Hồ sơ kỹ thuật đã sẵn sàng để chuyển sang lập kế hoạch triển khai Warning Engine ở M04. [Bàn giao Warning Engine](M04_HANDOFF.md)
